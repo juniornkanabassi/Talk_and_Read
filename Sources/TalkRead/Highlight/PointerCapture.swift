@@ -61,12 +61,30 @@ enum PointerCapture {
     /// The element under `point` (AX top-left coordinates) and its app; nil over our own windows or nothing.
     static func hit(_ point: CGPoint) -> (element: AXUIElement, pid: pid_t)? {
         precondition(!Thread.isMainThread, "System-wide AX hit tests must run on a worker")
+        // Over our own window the AX request is served in this process on this worker thread, where AppKit throws
+        // "NSWindow geometry should only be modified on the main thread" and leaves SwiftUI locked (freezes, 7 Nov).
+        guard !overOwnWindow(point) else { return nil }
         var found: AXUIElement?
         let result = AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &found)
         guard result == .success, let found else { return nil }
         var pid: pid_t = 0
         guard AXUIElementGetPid(found, &pid) == .success, pid != getpid() else { return nil }
         return (found, pid)
+    }
+
+    /// Whether the topmost visible window at `point` (AX top-left coordinates) is ours. Safe off the main thread.
+    /// shortcut: another app's click-through overlay above ours counts as not ours; fine until such a freeze is seen.
+    static func overOwnWindow(_ point: CGPoint) -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return false }
+        for info in windows {   // front to back
+            guard let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
+                  bounds.contains(point), (info[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
+            let ours = (info[kCGWindowOwnerPID as String] as? pid_t) == getpid()
+            if ours, info[kCGWindowName as String] as? String == Overlay.panelTitle { continue }   // click-through
+            return ours
+        }
+        return false
     }
 
     /// The paragraph under `point`. `wake` first wakes the app's tree (Chromium and Electron build it on request), so a
