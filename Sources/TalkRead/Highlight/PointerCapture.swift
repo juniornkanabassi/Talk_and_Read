@@ -72,19 +72,18 @@ enum PointerCapture {
         return (found, pid)
     }
 
-    /// Whether the topmost visible window at `point` (AX top-left coordinates) is ours. Safe off the main thread.
-    /// shortcut: another app's click-through overlay above ours counts as not ours; fine until such a freeze is seen.
+    /// Whether a hit test at `point` could reach our own process (ReadHere.hitMayReachUs). Safe off the main thread.
     static func overOwnWindow(_ point: CGPoint) -> Bool {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] else { return false }
-        for info in windows {   // front to back
-            guard let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
-                  bounds.contains(point), (info[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
-            let ours = (info[kCGWindowOwnerPID as String] as? pid_t) == getpid()
-            if ours, info[kCGWindowName as String] as? String == Overlay.panelTitle { continue }   // click-through
-            return ours
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return true }   // unknown: skip this hover rather than risk a freeze
+        let windows = list.compactMap { info -> ReadHere.ScreenWindow? in
+            guard let dict = info[kCGWindowBounds as String] as? NSDictionary, let bounds = CGRect(dictionaryRepresentation: dict)
+            else { return nil }
+            return ReadHere.ScreenWindow(bounds: bounds, layer: info[kCGWindowLayer as String] as? Int ?? 0,
+                                         alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
+                                         pid: info[kCGWindowOwnerPID as String] as? Int32 ?? 0, name: info[kCGWindowName as String] as? String)
         }
-        return false
+        return ReadHere.hitMayReachUs(windows, at: point, pid: getpid(), clickThrough: Overlay.panelTitle)
     }
 
     /// The paragraph under `point`. `wake` first wakes the app's tree (Chromium and Electron build it on request), so a

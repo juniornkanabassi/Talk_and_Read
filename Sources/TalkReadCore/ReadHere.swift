@@ -56,6 +56,27 @@ public struct RevealState: Equatable, Sendable {
 }
 
 public enum ReadHere {
+    /// One on-screen window as CGWindowListCopyWindowInfo gives it, front to back.
+    public struct ScreenWindow: Equatable, Sendable {
+        public var bounds: CGRect, layer: Int, alpha: Double, pid: Int32, name: String?
+        public init(bounds: CGRect, layer: Int, alpha: Double, pid: Int32, name: String?) {
+            (self.bounds, self.layer, self.alpha, self.pid, self.name) = (bounds, layer, alpha, pid, name)
+        }
+    }
+
+    /// Whether a system-wide AX hit test at `point` could be answered by our own process. Such a request is served on
+    /// the calling worker thread, where AppKit throws (window geometry, NSMenu) and leaves SwiftUI locked: the 7 Nov
+    /// freezes. True over our own windows and over the menu bar, whose status items this macOS lists under
+    /// MenuBarAgent rather than their app. Looks through invisible windows, the cursor's and `clickThrough` (ours).
+    /// shortcut: another app's click-through overlay above ours counts as not ours; fine until such a freeze is seen.
+    public static func hitMayReachUs(_ windows: [ScreenWindow], at point: CGPoint, pid: Int32, clickThrough: String) -> Bool {
+        for w in windows where w.bounds.contains(point) && w.alpha > 0 && w.layer < 2_147_483_630 {   // below the cursor level
+            if w.pid == pid && w.name == clickThrough { continue }
+            return w.pid == pid || w.layer == 24 || w.layer == 25   // main menu and status levels
+        }
+        return false
+    }
+
     /// The UTF-16 offset where the paragraph holding `index` starts in `text`: just after the last line break before it.
     public static func paragraphStart(_ text: String, at index: Int) -> Int {
         let ns = text as NSString

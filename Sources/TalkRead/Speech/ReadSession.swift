@@ -508,9 +508,14 @@ import TalkReadCore
             return SynthChunk(samples: [], sampleRate: Player.sampleRate, words: [])   // e.g. a chunk that was only a URL
         }
         let engine = engines.engine(for: effectiveVoice)
+        let speed = nativeSpeed == 1 ? 1 : TalkReadCore.Settings.kokoroSetting(forPace: nativeSpeed)
         do {
-            return try await engine.synthesize(speakable, voice: effectiveVoice.id,
-                                               speed: nativeSpeed == 1 ? 1 : TalkReadCore.Settings.kokoroSetting(forPace: nativeSpeed))
+            do { return try await engine.synthesize(speakable, voice: effectiveVoice.id, speed: speed) }
+            catch where engine.kind == .neural && !(error is CancellationError) {
+                // One-off Neural Engine prediction failures (2 and 7 Nov) passed on the next read: try once more first.
+                Log.write("read: neural voice failed (\(error.localizedDescription)); trying the chunk once more")
+                return try await engine.synthesize(speakable, voice: effectiveVoice.id, speed: speed)
+            }
         } catch let error where engine.kind == .neural && !(error is CancellationError) {
             if nativeSpeed != 1 { throw FastPaceFailed(underlying: error) }
             let retry = systemVoice

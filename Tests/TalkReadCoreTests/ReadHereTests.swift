@@ -114,4 +114,28 @@ final class ReadHereTests: XCTestCase {
         let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"readShortcut":{"keyCode":0,"modifiers":262144,"display":"⌃A"}}"#.utf8))
         XCTAssertEqual(old.readHereShortcut, Settings().readHereShortcut)
     }
+
+    // MARK: hit tests that could reach our own process (the 7 Nov freezes)
+
+    private func win(_ x: Double, _ y: Double, _ w: Double, _ h: Double, layer: Int = 0, alpha: Double = 1, pid: Int32,
+                     name: String? = nil) -> ReadHere.ScreenWindow {
+        ReadHere.ScreenWindow(bounds: CGRect(x: x, y: y, width: w, height: h), layer: layer, alpha: alpha, pid: pid, name: name)
+    }
+
+    func testHitMayReachUsOnlyWhereOurWindowOrTheMenuBarIsOnTop() {
+        let me: Int32 = 10, chrome: Int32 = 20, server: Int32 = 1
+        let p = CGPoint(x: 500, y: 400)
+        let reach = { (w: [ReadHere.ScreenWindow]) in ReadHere.hitMayReachUs(w, at: p, pid: me, clickThrough: "HL") }
+        XCTAssertTrue(reach([win(400, 300, 300, 200, layer: 3, pid: me), win(0, 0, 1000, 800, pid: chrome)]), "our mini player on top")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, pid: chrome), win(400, 300, 300, 200, pid: me)]), "our window behind Chrome")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, layer: 3, pid: me, name: "HL"), win(0, 0, 1000, 800, pid: chrome)]), "the click-through highlight")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, alpha: 0, pid: me), win(0, 0, 1000, 800, pid: chrome)]), "an invisible window of ours")
+        XCTAssertTrue(reach([win(500, 400, 1, 1, layer: 2_147_483_630, pid: server), win(400, 300, 300, 200, pid: me)]),
+                      "the cursor's 1x1 window does not hide ours")
+        XCTAssertTrue(reach([win(0, 380, 1920, 30, layer: 24, pid: server)]), "the menu bar, where our status item lives")
+        XCTAssertTrue(reach([win(480, 380, 40, 30, layer: 25, pid: 99)]), "a status item")
+        XCTAssertTrue(reach([win(450, 350, 200, 300, layer: 101, pid: me)]), "our open menu")
+        XCTAssertFalse(reach([win(450, 350, 200, 300, layer: 101, pid: chrome)]), "another app's menu")
+        XCTAssertFalse(reach([]), "nothing there")
+    }
 }
