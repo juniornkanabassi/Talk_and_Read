@@ -77,6 +77,13 @@ public enum ReadHere {
         return false
     }
 
+    /// Whether a web area in T3 Code is the app's own interface (served from `t3code://`), where only the chat timeline
+    /// is read. Its HTML previews and artifacts (srcdoc frames, data: pages, webviews, localhost) are pages of their own,
+    /// read like any web page. No URL: assume the interface, as before (Junior, 7 Nov).
+    public static func isT3Interface(url: URL?) -> Bool {
+        url.map { $0.scheme?.lowercased() == "t3code" } ?? true
+    }
+
     /// The UTF-16 offset where the paragraph holding `index` starts in `text`: just after the last line break before it.
     public static func paragraphStart(_ text: String, at index: Int) -> Int {
         let ns = text as NSString
@@ -91,16 +98,32 @@ public enum ReadHere {
     }
 
     /// `text` without a last line that is only a time or date ("22:48", "3 min ago"): a chat message's timestamp.
+    /// A T3 Code message as read: without the changed-files bar under an agent's last reply ("…again.3 changed files￼￼Open
+    /// diffResources￼Sources/…", Junior, 7 Nov 2026), its time and its buttons.
+    public static func withoutT3Tail(_ text: String) -> String {
+        let ns = text as NSString
+        let bar = changedFiles.matches(in: text, range: NSRange(location: 0, length: ns.length)).last
+        return withoutTrailingTimestamp(bar.map { ns.substring(to: $0.range.location) } ?? text)
+    }
+    private static let changedFiles = try! NSRegularExpression(pattern: "\\d+ changed files?\\s*\u{FFFC}")
+
     public static func withoutTrailingTimestamp(_ text: String) -> String {
         // The time may follow a line break or a run of button placeholders (U+FFFC: T3 Code "…left them.￼￼23:01").
         func junk(_ c: Character) -> Bool { c.isWhitespace || c == "\u{FFFC}" || c == "\u{FFFD}" }
         let end = text.lastIndex(where: { !junk($0) }).map(text.index(after:)) ?? text.startIndex
         let kept = text[..<end]   // the head is left exactly as captured
         guard let lastBreak = kept.lastIndex(where: { $0.isNewline || $0 == "\u{FFFC}" || $0 == "\u{FFFD}" }) else { return text }
-        guard HiddenText.isTimestamp(String(kept[kept.index(after: lastBreak)...])) else { return text }
+        let tail = String(kept[kept.index(after: lastBreak)...]).trimmingCharacters(in: .whitespaces)
+        // A button label counts only after a control placeholder; after a line break it may be the message's own last word.
+        let control = kept[lastBreak] != "\n" && !kept[lastBreak].isNewline
+        guard HiddenText.isTimestamp(tail) || control && trailingButtons.contains(tail) else { return text }
         let cut = kept[..<lastBreak]
-        return String(cut[..<(cut.lastIndex(where: { !junk($0) }).map(cut.index(after:)) ?? cut.startIndex)])
+        // Again: T3 puts the time before its floating "Scroll to end" button ("…MEMORY.md.￼￼4:17￼￼￼Scroll to end￼").
+        return withoutTrailingTimestamp(String(cut[..<(cut.lastIndex(where: { !junk($0) }).map(cut.index(after:)) ?? cut.startIndex)]))
     }
+
+    /// Labels of T3 Code's controls that end a captured message, read aloud as words before (Junior, 7 Nov 2026).
+    static let trailingButtons: Set<String> = ["Scroll to end", "Copy", "Copied", "Copy message"]
 
     /// The text of a page's text nodes in reading order, for an app that cannot give one range from a paragraph to the
     /// end. Nodes on the same line or the next one are joined with a space; a gap below the last node of more than 0.4 of a

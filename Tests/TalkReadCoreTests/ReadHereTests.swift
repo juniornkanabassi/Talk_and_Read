@@ -4,6 +4,14 @@ import XCTest
 /// Read from here (1.0): the reveal key's state machine, a paragraph's start in plain text, the node join, and the
 /// two settings.
 final class ReadHereTests: XCTestCase {
+    func testOnlyT3CodesOwnInterfaceIsLimitedToTheChat() {
+        XCTAssertTrue(ReadHere.isT3Interface(url: URL(string: "t3code://app/thread/1")))
+        XCTAssertTrue(ReadHere.isT3Interface(url: nil), "no URL keeps the chat-only rule")
+        for preview in ["about:srcdoc", "data:text/html,<p>hi</p>", "http://localhost:5173/", "https://claude.ai/artifact/x", "file:///tmp/a.html"] {
+            XCTAssertFalse(ReadHere.isT3Interface(url: URL(string: preview)), preview)
+        }
+    }
+
     func testGlyphShowsOnceTheKeyIsHeldAloneForTheDelay() {
         var r = RevealState()
         XCTAssertEqual(r.handle(.keyDown, at: 0), [])
@@ -58,6 +66,12 @@ final class ReadHereTests: XCTestCase {
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("  Lead space kept.\r\nToday\r\n"), "  Lead space kept.")
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Meet at 22:48"), "Meet at 22:48")
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("22:48"), "22:48")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("I saved this plan.\u{FFFC}\u{FFFC}4:17\u{FFFC}\u{FFFC}\u{FFFC}Scroll to end\u{FFFC}"), "I saved this plan.")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Press Copy"), "Press Copy", "a word in the sentence stays")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Use this label:\nCopy\n4:17"), "Use this label:\nCopy", "a last line that is a label stays")
+        XCTAssertEqual(ReadHere.withoutT3Tail("Run it again.3 changed files\u{FFFC}\u{FFFC}Open diffResources\u{FFFC}Sources/VideoPrompter/Presenter"), "Run it again.")
+        XCTAssertEqual(ReadHere.withoutT3Tail("I fixed 3 changed files in the tests."), "I fixed 3 changed files in the tests.", "prose stays")
+        XCTAssertEqual(ReadHere.withoutT3Tail("Done.\u{FFFC}\u{FFFC}4:17"), "Done.")
     }
 
     func testJoinKeepsLinesTogetherAndParagraphsApart() {

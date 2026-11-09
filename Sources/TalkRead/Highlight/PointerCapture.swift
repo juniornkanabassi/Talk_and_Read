@@ -211,7 +211,8 @@ enum PointerCapture {
     /// In T3 Code only the chat's timeline is read: the thread sidebar, the composer and the footer never get a glyph
     /// (Junior, 1 Nov). Elsewhere every paragraph counts.
     private static func inChat(_ element: AXUIElement, pid: pid_t, area: AXUIElement) -> Bool {
-        guard NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.t3tools.t3code" else { return true }
+        guard NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.t3tools.t3code",
+              ReadHere.isT3Interface(url: axAttribute(area, "AXURL") as? URL) else { return true }
         var current = element
         for _ in 0..<40 {
             if ((axAttribute(current, "AXDOMClassList") as? [String]) ?? []).contains(where: { $0.hasPrefix("messages-timeline-scroll") }) { return true }
@@ -395,7 +396,7 @@ enum PointerCapture {
                                                      root: area, selection: nil)
             }
             var cut = TextCapture.withoutHiddenText(c, root: area, selection: (range as! AXTextMarkerRange))
-            if message != nil { cut.text = ReadHere.withoutTrailingTimestamp(cut.text) }   // the T3 message's time under it ("22:48")
+            if message != nil { cut.text = ReadHere.withoutT3Tail(cut.text) }   // the T3 message's time under it ("22:48")
             return cut
         }
         // No text markers: the page's text nodes from the block on, in document order.
@@ -405,7 +406,7 @@ enum PointerCapture {
             return (node.text, f.map { Double($0.minY) }, f.map { Double($0.maxY) }, f.map { Double($0.minX) }, f.map { Double($0.maxX) })
         })
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let ns = (message != nil ? ReadHere.withoutTrailingTimestamp(text) : text) as NSString
+        let ns = (message != nil ? ReadHere.withoutT3Tail(text) : text) as NSString
         let clipped = ns.length > maxText ? ns.substring(with: ns.rangeOfComposedCharacterSequences(for: NSRange(location: 0, length: maxText))) : ns as String
         // No markers to place hidden nodes with: in Claude's chat the text-only net still drops its headings.
         return TextCapture.withoutHiddenText(Capture(text: clipped, pid: block.pid, element: block.element, window: window, selectionStart: nil, source: .pointer),

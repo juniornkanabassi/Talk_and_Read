@@ -2,6 +2,7 @@
 // Ownership (PLAN decision 19): one owner from `start` until the utterance is inserted, cancelled or failed; another
 // control caller gets `busy` unless it forces; the human (hotkeys, pill, GUI: caller "user") always wins.
 import AppKit
+import ObjCExceptionCatch
 import AVFoundation
 import TalkReadCore
 
@@ -209,6 +210,9 @@ enum DictationError: LocalizedError, Equatable {
         }
     }
 
+    /// When the key was let go, for the log's "text N ms after release".
+    private var releasedAt: TimeInterval?
+
     func stop(insert: Bool, caller: String, force: Bool = false) throws {
         guard let current = owner else { return }
         guard current == caller || caller == Self.user || force else { throw DictationError.busy(owner: current) }
@@ -217,6 +221,7 @@ enum DictationError: LocalizedError, Equatable {
         feed?.finish()                                            // the recogniser finishes while the input stops
         feed = nil
         _ = audio.stop()
+        releasedAt = ProcessInfo.processInfo.systemUptime
         micNotice = nil
         state = .transcribing
         play("Pop")
@@ -386,6 +391,8 @@ enum DictationError: LocalizedError, Equatable {
         guard gen == generation else { return nil }               // discard() has already stopped the input
         if let notice = audio.fallbackNotice { micNotice = notice }   // the chosen mic went away after it was resolved
         if case .recording = state {} else { _ = audio.stop() }   // stopped while the microphone was starting
+        let began = ProcessInfo.processInfo.systemUptime
+        releasedAt = nil
         let raw: Transcript
         do { raw = try await transcript.value } catch {
             guard gen == generation else { return nil }
@@ -393,7 +400,9 @@ enum DictationError: LocalizedError, Equatable {
             show(failure: .failed("Could not transcribe: \(error.localizedDescription)"))
             return nil
         }
+        let heard = ProcessInfo.processInfo.systemUptime
         let text = await clean(raw, languages: languages)
+        let cleaned = ProcessInfo.processInfo.systemUptime
         guard gen == generation else { return nil }
         guard !text.isEmpty else {
             owner = nil
@@ -405,6 +414,7 @@ enum DictationError: LocalizedError, Equatable {
         // Re-checked inside the pasteboard transaction right before the paste: a cancelled utterance is never typed.
         let result = insertOnStop ? await insert(text, nil, true, { [weak self] in self?.generation == gen }) : .inserted(confirmed: false)
         guard gen == generation else { return nil }
+        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, \(result.landed ? "inserted" : "not inserted")")
         if result != .refusedSecure {
             remember(text, app: app, bundleID: bundleID)   // never keep what was said into a password field
         }
@@ -438,16 +448,16 @@ enum DictationError: LocalizedError, Equatable {
     /// The spell checker's dictionaries for the dictation's languages, so a French word ("chaise") is not taken for a near
     /// miss either. Looked up once per dictation.
     static func dictionaries(for languages: [String]) -> [String] {
-        let available = NSSpellChecker.shared.availableLanguages
+        var available: [String] = []
+        _ = TRCatchException { available = NSSpellChecker.shared.availableLanguages }   // see BritishSpelling.spelledRight
         return languages.flatMap { code -> [String] in
             code == "en" ? ["en_GB", "en_US"] : available.filter { $0 == code || $0.hasPrefix(code + "_") }
         }
     }
 
     static func isCommonWord(_ word: String, dictionaries: [String]) -> Bool {
-        dictionaries.contains {
-            NSSpellChecker.shared.checkSpelling(of: word.lowercased(), startingAt: 0, language: $0, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
-        }
+        // An unanswered check counts as a word: near-miss correction must not turn "contact" into a vocabulary "contract".
+        dictionaries.contains { BritishSpelling.spelledRight(word.lowercased(), $0) != false }
     }
 
     private func vocabulary() -> [String: String] {
@@ -598,6 +608,7 @@ enum DictationError: LocalizedError, Equatable {
 
     /// `text`: what was said, kept in the history, so Copy offers it (never after a password field refused it).
     private func show(failure: InsertResult, text: String? = nil) {
+        if case .failed(let reason) = failure { Log.write("dictation failed: \(reason)") }
         switch failure {
         case .refusedSecure: state = .failed(Inserter.refusal()); copyable = nil
         case .failed(let reason): state = .failed(reason); copyable = text
