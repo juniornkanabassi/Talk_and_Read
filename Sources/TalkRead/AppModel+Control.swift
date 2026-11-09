@@ -80,7 +80,7 @@ extension AppModel {
             try checkOwner(r.caller, force: r.force)
             let id = reserve(r.caller)
             let doc: ImportedDocument
-            do { doc = try await Task.detached { try await Importer.load(url) }.value } catch {
+            do { doc = try await Task.detached { try Importer.load(url) }.value } catch {
                 if owner?.sessionID == id { owner = nil }
                 throw AppError(code: "failed", message: "Could not read \(url.lastPathComponent): \(error.localizedDescription)")
             }

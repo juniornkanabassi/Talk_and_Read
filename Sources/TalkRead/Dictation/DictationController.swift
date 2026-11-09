@@ -220,6 +220,36 @@ enum DictationError: LocalizedError, Equatable {
         micNotice = nil
         state = .transcribing
         play("Pop")
+        // A recogniser that never answers must not hold dictation until a relaunch (9 Nov audit).
+        let gen = generation
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.transcribeLimit))
+            guard let self, gen == generation, state == .transcribing else { return }
+            Log.write("dictation: no transcript \(Self.transcribeLimit) s after release, dropped")
+            discard()
+            show(failure: .failed("Could not transcribe: it took too long"))
+        }
+    }
+
+    /// Longer than a cold model load (13 to 29 s after a purged Core ML cache).
+    static let transcribeLimit = 90.0
+    /// How long a dropped utterance may hold the next recording before it goes ahead without it.
+    static let drainLimit = 5.0
+
+    /// Waits for `task` at most `seconds`; the task itself carries on.
+    static func settle<T: Sendable>(_ task: Task<T, Error>?, within seconds: Double) async {
+        guard let task else { return }
+        let once = Once()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            once.continuation = done
+            Task { @MainActor in _ = await task.result; once.fire() }
+            Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)); once.fire() }
+        }
+    }
+
+    @MainActor private final class Once {
+        var continuation: CheckedContinuation<Void, Never>?
+        func fire() { continuation?.resume(); continuation = nil }
     }
 
     func cancel(caller: String, force: Bool = false) throws {
@@ -490,8 +520,8 @@ enum DictationError: LocalizedError, Equatable {
             let id = drains, before = draining, transcript = transcript, fileJob = fileJob
             draining = Task { [weak self] in
                 await before?.value
-                _ = await transcript?.result
-                _ = await fileJob?.result
+                await Self.settle(transcript, within: Self.drainLimit)
+                await Self.settle(fileJob, within: Self.drainLimit)
                 if self?.drains == id { self?.draining = nil }
             }
         }

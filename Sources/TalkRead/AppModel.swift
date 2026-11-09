@@ -828,7 +828,7 @@ extension EngineKind {
     // MARK: Library
 
     func importFile(_ url: URL) async throws -> LibraryItem {
-        let doc = try await Task.detached { try await Importer.load(url) }.value
+        let doc = try await Task.detached { try Importer.load(url) }.value
         let ext = url.pathExtension.lowercased()
         let id = UUID()
         let item = LibraryItem(id: id, title: doc.title, kind: doc.kind, fileName: "\(id.uuidString).\(ext.isEmpty ? "txt" : ext)",

@@ -122,7 +122,12 @@ final class Hotkeys {
         guard !TalkReadMain.invisibleChecks else { return }
         if let tap, CGEvent.tapIsEnabled(tap: tap) { return }
         consumer.reset()   // key-ups missed while the tap was off must not leave a key swallowed
-        DispatchQueue.main.async { self.onReset?() }   // nor a reveal it never saw end: the glyph starts again from the key
+        // Nor a hold whose release it may have missed (a recording left running, 9 Nov audit): that recording stops and
+        // types what was said; a reveal starts again from the key.
+        DispatchQueue.main.async {
+            if !self.state.reset().isEmpty { self.onAction?(.stopAndInsert) }
+            self.onReset?()
+        }
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         if let tap, CGEvent.tapIsEnabled(tap: tap) { return }
         removeTap()

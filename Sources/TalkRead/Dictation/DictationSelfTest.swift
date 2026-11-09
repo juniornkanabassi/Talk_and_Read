@@ -1454,7 +1454,7 @@ import WebKit
                     return true
                 })
             }.value
-            try? await Task.sleep(for: .milliseconds(150))
+            await Inserter.gate.waitUntilIdle()   // the restore runs 500 ms after the paste, after insert returned
             return (result, pasteboard.string(forType: .string) == sentinel)
         }
 

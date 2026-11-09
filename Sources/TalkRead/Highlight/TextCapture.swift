@@ -59,7 +59,11 @@ enum TextCapture {
             return withoutHiddenText(c)
         }
         let secure = focused.map(isSecure) ?? false   // never copy from, or read the value of, a password field
-        if !secure {
+        // A text field that reports a bare caret has nothing to copy: pressing Copy there only waited 2 s for a change
+        // that never came (9 Nov audit). Not for other roles: PDFKit's page reports {0,0} over a real selection.
+        let caretOnly = focused.map { ["AXTextArea", "AXTextField", "AXComboBox"].contains(axAttribute($0, kAXRoleAttribute) as? String ?? "")
+            && selectedTextRange(of: $0).map { $0.location != kCFNotFound && $0.length == 0 } == true } ?? false
+        if !secure, !caretOnly {
             switch await copySelection(appElement: appElement) {
             case .text(let text):
                 // Claude's chat Copy serialises its screen reader headings too; the tree cannot place them in a copy. Not
