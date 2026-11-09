@@ -119,7 +119,8 @@ import TalkReadCore
             guard let self else { return }
             let gen = self.generation
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(1))
+                // Rendered is not yet heard: AirPlay's output latency is about 2 s, so wait well past it.
+                try? await Task.sleep(for: .seconds(4))
                 guard let self, gen == self.generation, self.state == .playing, self.doneEnqueueing else { return }
                 Log.write("read: ended by the idle backstop, the clock had stopped")
                 self.finish()
@@ -541,9 +542,10 @@ import TalkReadCore
         }
     }
 
-    /// A Kokoro chunk takes about 0.3 s; one that has not come back by then is stuck (9 Nov audit: a read could sit on
-    /// "Preparing…" for ever). It goes straight to the system voice, without the retry.
-    static let chunkLimit = 10.0
+    /// A Kokoro chunk takes about 0.3 s, but the first after launch includes the model load (8 to 14 s); one that has not
+    /// come back in 30 s is stuck (9 Nov audit: a read could sit on "Preparing…" for ever). It goes straight to the
+    /// system voice, without the retry.
+    static let chunkLimit = 30.0
     private struct ChunkStalled: LocalizedError { var errorDescription: String? { "the voice stopped responding" } }
 
     /// The task's chunk, or `ChunkStalled` after `seconds`; a hung prediction is cancelled and left behind, not waited on.
