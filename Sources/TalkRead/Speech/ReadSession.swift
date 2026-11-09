@@ -529,17 +529,24 @@ import TalkReadCore
         }
         let engine = engines.engine(for: effectiveVoice)
         let speed = nativeSpeed == 1 ? 1 : TalkReadCore.Settings.kokoroSetting(forPace: nativeSpeed)
-        let id = effectiveVoice.id
-        func attempt() async throws -> SynthChunk {
-            guard engine.kind == .neural else { return try await engine.synthesize(speakable, voice: id, speed: speed) }
-            return try await Self.within(Self.chunkLimit, Task { try await engine.synthesize(speakable, voice: id, speed: speed) })
-        }
+        let id = effectiveVoice.id, gen = generation
+        // A stuck prediction must not leave the read on "Preparing…" for ever (9 Nov audit). A timer beside the call, not
+        // a wrapper around it: wrapping cost 220 ms of first audio. After the limit the system voice reads on from here.
+        let stallGuard = engine.kind == .neural ? Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.chunkLimit))
+            guard !Task.isCancelled, let self, gen == generation, state == .preparing || state == .playing else { return }
+            Log.write("read: the voice gave no audio for \(Int(Self.chunkLimit)) s; \(systemVoice.name) reads on")
+            effectiveVoice = systemVoice
+            fallbackReason = "Switched to \(systemVoice.name) because \(voice.name) stopped responding"
+            restart(from: restartToken ?? currentToken ?? startToken)
+        } : nil
+        defer { stallGuard?.cancel() }
         do {
-            do { return try await attempt() }
-            catch where engine.kind == .neural && !(error is CancellationError) && !(error is ChunkStalled) {
+            do { return try await engine.synthesize(speakable, voice: id, speed: speed) }
+            catch where engine.kind == .neural && !(error is CancellationError) {
                 // One-off Neural Engine prediction failures (2 and 7 Nov) passed on the next read: try once more first.
                 Log.write("read: neural voice failed (\(error.localizedDescription)); trying the chunk once more")
-                return try await attempt()
+                return try await engine.synthesize(speakable, voice: id, speed: speed)
             }
         } catch let error where engine.kind == .neural && !(error is CancellationError) {
             if nativeSpeed != 1 { throw FastPaceFailed(underlying: error) }
@@ -549,27 +556,8 @@ import TalkReadCore
         }
     }
 
-    /// A Kokoro chunk takes about 0.3 s, but the first after launch includes the model load (8 to 14 s); one that has not
-    /// come back in 30 s is stuck (9 Nov audit: a read could sit on "Preparing…" for ever). It goes straight to the
-    /// system voice, without the retry.
+    /// A Kokoro chunk takes about 0.3 s, but the first after launch includes the model load (8 to 14 s): 30 s is stuck.
     static let chunkLimit = 30.0
-    private struct ChunkStalled: LocalizedError { var errorDescription: String? { "the voice stopped responding" } }
-
-    /// The task's chunk, or `ChunkStalled` after `seconds`; a hung prediction is cancelled and left behind, not waited on.
-    private static func within(_ seconds: Double, _ work: Task<SynthChunk, Error>) async throws -> SynthChunk {
-        let box = ResultBox()
-        Task { @MainActor in box.settle(await work.result) }
-        let timer = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(seconds))
-            box.settle(.failure(ChunkStalled()))
-        }
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { done in if box.value != nil { done.resume() } else { box.waiter = done } }
-        } onCancel: { work.cancel() }
-        timer.cancel()
-        if case .failure(let error) = box.value!, error is ChunkStalled { work.cancel() }
-        return try box.value!.get()
-    }
 
     /// Kokoro failed while speaking faster itself, so a 1x retry cannot join its queue.
     private struct FastPaceFailed: Error { let underlying: Error }
@@ -626,13 +614,4 @@ import TalkReadCore
 }
 
 /// The in-flight slow chunk's outcome, written by its task and polled by the watchdog (both on the main actor).
-@MainActor private final class ResultBox {
-    var value: Result<SynthChunk, Error>?
-    var waiter: CheckedContinuation<Void, Never>?
-    func settle(_ result: Result<SynthChunk, Error>) {
-        guard value == nil else { return }
-        value = result
-        waiter?.resume()
-        waiter = nil
-    }
-}
+private final class ResultBox { var value: Result<SynthChunk, Error>? }
