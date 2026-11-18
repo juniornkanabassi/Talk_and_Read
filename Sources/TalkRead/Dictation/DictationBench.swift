@@ -149,7 +149,7 @@ import TalkReadCore
             }
         }
 
-        func stop() -> [Float] { feeding?.cancel(); return [] }
+        func stop() { feeding?.cancel() }
     }
 
     /// Words for WER, lenient on written forms: "£55 million" = "55 million pounds", "10%" = "10 per cent", "3:30pm" =

@@ -436,7 +436,7 @@ extension NSWindow {
         do { try await recorder.start(); return 1 }
         catch RecorderError.noPermission {} catch { return 1 }
         do { try recorder.openInput(session: 1); return 1 } catch {}
-        guard recorder.stop().isEmpty else { return 1 }
+        recorder.stop()
         let hardware = Player()
         hardware.volume = 1
         guard hardware.volume == 0 else { return 1 }

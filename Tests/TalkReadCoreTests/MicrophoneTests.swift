@@ -121,10 +121,10 @@ final class MicrophoneTests: XCTestCase {
         XCTAssertNil(StreamConverter(from: AVAudioFormat()), "a format with no rate is refused, not converted")
     }
 
-    func testAlphaIsRecognisedFromItsBundlePath() {
-        XCTAssertTrue(Paths.isAlpha(executable: "/Users/x/Downloads/Talk & Read Alpha.app/Contents/MacOS/TalkRead"))
-        XCTAssertTrue(Paths.isAlpha(executable: "/Applications/Talk & Read Alpha.app/Contents/Helpers/talkread"))
-        XCTAssertFalse(Paths.isAlpha(executable: "/Applications/JuniorOS Apps/Talk & Read.app/Contents/MacOS/TalkRead"))
+    func testAlphaIsRecognisedFromItsBundleID() {
+        XCTAssertTrue(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead.alpha"))
+        XCTAssertFalse(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead"))
+        XCTAssertFalse(Paths.isAlpha(bundleID: nil))
         XCTAssertFalse(Paths.isAlpha, "the test runner is not the alpha")
     }
 }

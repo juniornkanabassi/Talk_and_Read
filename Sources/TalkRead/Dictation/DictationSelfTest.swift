@@ -516,7 +516,7 @@ import WebKit
         private var waiting: CheckedContinuation<Void, Error>?
 
         func start() async throws {
-            _ = stop()
+            stop()
             starts += 1
             session += 1
             running = true
@@ -533,11 +533,10 @@ import WebKit
             onBuffer?(Transcriber.buffer(ArraySlice(repeating: 0, count: 1600)))
         }
 
-        func stop() -> [Float] {
+        func stop() {
             running = false
             session += 1
             finishWait(.failure(RecorderError.stopped))
-            return []
         }
 
         private func finishWait(_ result: Result<Void, Error>) {

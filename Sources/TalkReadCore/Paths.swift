@@ -11,9 +11,14 @@ public enum Paths {
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(isAlpha ? "Talk and Read Alpha" : "Talk and Read", isDirectory: true)
     }()
-    /// Running from inside "Talk & Read Alpha.app" (the app itself or its bundled CLI).
-    public static var isAlpha: Bool { isAlpha(executable: Bundle.main.executablePath ?? CommandLine.arguments[0]) }
-    static func isAlpha(executable: String) -> Bool { executable.contains("/Talk & Read Alpha.app/") }
+    /// Running from inside an alpha build (the app itself or its bundled CLI), whatever the bundle is renamed to: the
+    /// enclosing app's bundle id ends in ".alpha" (build.sh TALKREAD_ALPHA=1).
+    public static var isAlpha: Bool {
+        var url = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
+        while url.path != "/" && url.pathExtension != "app" { url.deleteLastPathComponent() }
+        return isAlpha(bundleID: url.pathExtension == "app" ? Bundle(url: url)?.bundleIdentifier : Bundle.main.bundleIdentifier)
+    }
+    static func isAlpha(bundleID: String?) -> Bool { bundleID?.hasSuffix(".alpha") == true }
 
     public static var controlSocket: URL { dataRoot.appendingPathComponent("control.sock") }
     public static var settings: URL { dataRoot.appendingPathComponent("settings.json") }

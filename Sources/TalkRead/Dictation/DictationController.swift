@@ -221,7 +221,7 @@ enum DictationError: LocalizedError, Equatable {
         insertOnStop = insert
         feed?.finish()                                            // the recogniser finishes while the input stops
         feed = nil
-        _ = audio.stop()
+        audio.stop()
         releasedAt = ProcessInfo.processInfo.systemUptime
         micNotice = nil
         state = .transcribing
@@ -380,6 +380,10 @@ enum DictationError: LocalizedError, Equatable {
         let mic = Microphone.resolve(microphoneUID, in: Microphone.inputs())   // decided per recording, never mid-recording
         micNotice = mic.notice
         (audio as? Recorder)?.microphoneUID = mic.device?.uid
+        (audio as? Recorder)?.onLost = { [weak self] notice in
+            guard let self, gen == generation, case .recording = state else { return }
+            micNotice = notice
+        }
         do {
             try await audio.start()
         } catch {
@@ -391,7 +395,7 @@ enum DictationError: LocalizedError, Equatable {
         }
         guard gen == generation else { return nil }               // discard() has already stopped the input
         if let notice = audio.fallbackNotice { micNotice = notice }   // the chosen mic went away after it was resolved
-        if case .recording = state {} else { _ = audio.stop() }   // stopped while the microphone was starting
+        if case .recording = state {} else { audio.stop() }   // stopped while the microphone was starting
         let began = ProcessInfo.processInfo.systemUptime
         releasedAt = nil
         let raw: Transcript
@@ -521,7 +525,7 @@ enum DictationError: LocalizedError, Equatable {
         micNotice = nil
         languageNotice = nil
         work?.cancel()
-        _ = audio.stop()
+        audio.stop()
         feed?.finish()
         feed = nil
         transcript?.cancel()

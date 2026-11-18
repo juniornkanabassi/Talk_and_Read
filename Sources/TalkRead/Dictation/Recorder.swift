@@ -15,8 +15,8 @@ import TalkReadCore
     /// Bluetooth mic, which first switches the headset to its call profile) when no audio comes, and throws
     /// `RecorderError.stopped` if `stop()` comes first. A new `start()` stops any earlier input.
     func start() async throws
-    /// Stops the input and returns everything recorded since `start`.
-    func stop() -> [Float]
+    /// Stops the input. Nothing is kept: the recogniser has had every buffer through `onBuffer`.
+    func stop()
     /// Set by `start()` when the chosen input could not be opened (unplugged after it was resolved) and the system default
     /// records instead: the notice the pill shows. nil otherwise.
     var fallbackNotice: String? { get }
@@ -41,6 +41,8 @@ final class Recorder: DictationAudio {
     /// never touches a recording in progress.
     var microphoneUID: String?
     private(set) var fallbackNotice: String?
+    /// Called on the main thread when the input is lost mid-recording and cannot be reopened (what was said so far stays).
+    var onLost: ((String) -> Void)?
     /// Selects `uid` as the engine's input; false when it is gone or will not open. Replaceable so the self-test can inject
     /// that failure without touching a device.
     var selectDevice: (String, AVAudioEngine) -> Bool = { uid, engine in
@@ -48,8 +50,7 @@ final class Recorder: DictationAudio {
         return (try? engine.inputNode.auAudioUnit.setDeviceID(device)) != nil
     }
     private var engine: AVAudioEngine?
-    private let lock = NSLock()                                 // guards the four below (the tap runs on the audio thread)
-    private var samples: [Float] = []
+    private let lock = NSLock()                                 // guards the three below (the tap runs on the audio thread)
     private var first: Result<Void, Error>?                  // how the wait for the first buffer ended
     private var firstWaiter: CheckedContinuation<Void, Error>?
     /// Bumped by every start and stop: a late buffer, timeout or failure of an older session changes nothing, and an
@@ -63,7 +64,7 @@ final class Recorder: DictationAudio {
     @MainActor func start() async throws {
         guard !TalkReadMain.invisibleChecks,
               AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw RecorderError.noPermission }
-        _ = stop()
+        stop()
         let id = lock.withLock { session += 1; first = nil; return session }
         reopens = 0
         try openInput(session: id)
@@ -80,7 +81,7 @@ final class Recorder: DictationAudio {
                 if let done { c.resume(with: done) }
             }
         } catch {
-            if lock.withLock({ session == id }) { _ = stop() }   // its own timeout; after a stop or newer start, not ours
+            if lock.withLock({ session == id }) { stop() }   // its own timeout; after a stop or newer start, not ours
             throw error
         }
     }
@@ -95,9 +96,9 @@ final class Recorder: DictationAudio {
         do {
             try (startInput ?? begin)(engine, id)
         } catch {
-            guard notice == nil, microphoneUID != nil else { _ = stop(); throw RecorderError.noDevice }
+            guard notice == nil, microphoneUID != nil else { stop(); throw RecorderError.noDevice }
             fallbackNotice = Microphone.fallbackNotice(Microphone.inputs())
-            do { try (startInput ?? begin)(AVAudioEngine(), id) } catch { _ = stop(); throw RecorderError.noDevice }
+            do { try (startInput ?? begin)(AVAudioEngine(), id) } catch { stop(); throw RecorderError.noDevice }
         }
     }
 
@@ -126,10 +127,8 @@ final class Recorder: DictationAudio {
         let tap: AVAudioNodeTapBlock = { [weak self] buffer, _ in
             guard let self, let out = converter.convert(buffer), let data = out.floatChannelData else { return }
             let chunk = UnsafeBufferPointer(start: data[0], count: Int(out.frameLength))
-            let current = self.lock.withLock {
-                if self.session == id { self.samples.append(contentsOf: chunk) }
-                return self.session == id
-            }
+            // No copy of the recording is kept (a 6-minute dictation held 25 MB that nothing read).
+            let current = self.lock.withLock { self.session == id }
             guard current else { return }                          // a late buffer from a stopped engine
             onBuffer?(out)
             let now = CACurrentMediaTime()
@@ -175,7 +174,7 @@ final class Recorder: DictationAudio {
         reopens += 1
         guard reopens <= 3 else {
             Log.write("dictation: input kept changing, stopped")
-            finishWait(.failure(RecorderError.noAudio), session: id)
+            lost(.noAudio, session: id)
             return
         }
         // Not `openInput`: its failure path stops the recording, which would throw away what was already said.
@@ -187,11 +186,19 @@ final class Recorder: DictationAudio {
             Log.write("dictation: input changed, reopened at \(Int(self.engine?.inputNode.outputFormat(forBus: 0).sampleRate ?? 0)) Hz")
         } catch {
             Log.write("dictation: input changed and would not reopen: \(error.localizedDescription)")
-            finishWait(.failure(RecorderError.noDevice), session: id)
+            lost(.noDevice, session: id)
         }
     }
 
-    /// Stops `engine` and forgets it, leaving the session and its samples alone.
+    /// Before the first buffer the start throws `error`; after it, the recording carries on without input and the
+    /// controller is told, so the pill says so instead of looking as if it were still listening.
+    @MainActor private func lost(_ error: RecorderError, session id: Int) {
+        let started = lock.withLock { first != nil }
+        finishWait(.failure(error), session: id)
+        if started { onLost?("Microphone lost: only what came before is kept") }
+    }
+
+    /// Stops `engine` and forgets it, leaving the session alone.
     @MainActor private func detach(_ engine: AVAudioEngine) {
         configObserver.map(NotificationCenter.default.removeObserver)
         configObserver = nil
@@ -200,11 +207,10 @@ final class Recorder: DictationAudio {
         if self.engine === engine { self.engine = nil }
     }
 
-    @MainActor func stop() -> [Float] {
+    @MainActor func stop() {
         if let engine { detach(engine) }
         lock.withLock { session += 1 }
         finishWait(.failure(RecorderError.stopped), session: nil)
-        return lock.withLock { defer { samples = [] }; return samples }
     }
 
     /// The first outcome wins (first buffer, timeout or stop); later calls and other sessions' calls are ignored.
