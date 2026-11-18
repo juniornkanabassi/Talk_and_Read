@@ -125,7 +125,7 @@ extension AppModel {
         case "mic":
             let inputs = Microphone.inputs()
             if let choice = a["uid"] {
-                guard choice == "default" || inputs.contains(where: { $0.uid == choice }) else {
+                guard choice == "default" || choice == Microphone.automatic || inputs.contains(where: { $0.uid == choice }) else {
                     throw AppError.badArgs("Unknown microphone '\(choice)'; see `talkread mic`.")
                 }
                 settings.dictationMicrophone = choice == "default" ? nil : choice   // applies from the next recording

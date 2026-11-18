@@ -66,7 +66,8 @@ import TalkReadCore
         }
         add("Paste last transcript", s.pasteLastShortcut, enabled: !model.dictation.history.isEmpty) { [model] in model.dictation.pasteLast() }
         let inputs = Microphone.inputs()
-        submenu("Microphone  \(inputs.first { $0.uid == s.dictationMicrophone }?.name ?? "System default")", microphoneMenu(inputs, chosen: s.dictationMicrophone))
+        let micTitle = s.dictationMicrophone == Microphone.automatic ? "Automatic" : inputs.first { $0.uid == s.dictationMicrophone }?.name ?? "System default"
+        submenu("Microphone  \(micTitle)", microphoneMenu(inputs, chosen: s.dictationMicrophone))
         menu.addItem(.separator())
 
         add("Open Talk & Read…", action: openMain)
@@ -83,8 +84,9 @@ import TalkReadCore
         sub.autoenablesItems = false
         func pick(_ uid: String?) { model.settings.dictationMicrophone = uid }
         add(Microphone.defaultLabel(inputs), on: chosen == nil, to: sub) { pick(nil) }
+        add(Microphone.automaticLabel(inputs), on: chosen == Microphone.automatic, to: sub) { pick(Microphone.automatic) }
         for d in inputs { add(d.name, on: d.uid == chosen, to: sub) { pick(d.uid) } }
-        if let chosen, !inputs.contains(where: { $0.uid == chosen }) { add("Not connected", enabled: false, on: true, to: sub) {} }
+        if let chosen, chosen != Microphone.automatic, !inputs.contains(where: { $0.uid == chosen }) { add("Not connected", enabled: false, on: true, to: sub) {} }
         return sub
     }
 

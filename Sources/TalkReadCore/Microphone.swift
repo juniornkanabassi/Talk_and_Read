@@ -1,21 +1,39 @@
 // The Mac's audio inputs (CoreAudio) and the choice of one for dictation. A saved choice is a device UID, stable across
-// plugging and unplugging; nil follows the system default. No capture happens here.
+// plugging and unplugging; nil follows the system default; `Microphone.automatic` follows it too, except that a
+// Bluetooth headset's mic is swapped for the Mac's own (no Bluetooth call profile, so headphones keep full quality).
+// No capture happens here.
 import CoreAudio
 import Foundation
+import IOKit
 
 public struct InputDevice: Equatable, Identifiable, Sendable {
     public let uid: String
     public let name: String
     public let isDefault: Bool
+    /// Bluetooth or Bluetooth LE: opening its mic moves the headset to the call profile (lower quality, a second or so).
+    public let isBluetooth: Bool
+    public let isBuiltIn: Bool
     public var id: String { uid }
-    public init(uid: String, name: String, isDefault: Bool) { self.uid = uid; self.name = name; self.isDefault = isDefault }
+    public init(uid: String, name: String, isDefault: Bool, isBluetooth: Bool = false, isBuiltIn: Bool = false) {
+        self.uid = uid; self.name = name; self.isDefault = isDefault; self.isBluetooth = isBluetooth; self.isBuiltIn = isBuiltIn
+    }
 }
 
 public enum Microphone {
+    /// The saved choice for "Automatic": the system default, but the Mac's own mic while the default is a Bluetooth headset.
+    public static let automatic = "auto"
+
     /// The input to select explicitly (nil = leave it on the system default), and a notice when the saved UID is not
-    /// connected. The saved choice itself is never touched, so it works again when the device returns.
-    public static func resolve(_ uid: String?, in devices: [InputDevice]) -> (device: InputDevice?, notice: String?) {
+    /// connected. The saved choice itself is never touched, so it works again when the device returns. Automatic picks
+    /// the built-in mic only while the default input is Bluetooth and the lid is open (a closed lid silences that mic).
+    public static func resolve(_ uid: String?, in devices: [InputDevice], lidClosed: Bool = lidClosed())
+        -> (device: InputDevice?, notice: String?) {
         guard let uid else { return (nil, nil) }
+        if uid == automatic {
+            guard devices.first(where: \.isDefault)?.isBluetooth == true, !lidClosed,
+                  let builtIn = devices.first(where: \.isBuiltIn) else { return (nil, nil) }
+            return (builtIn, nil)
+        }
         if let device = devices.first(where: { $0.uid == uid }) { return (device, nil) }
         return (nil, fallbackNotice(devices))
     }
@@ -28,6 +46,29 @@ public enum Microphone {
     /// "System default (MacBook Pro Microphone)", for the pickers.
     public static func defaultLabel(_ devices: [InputDevice]) -> String {
         devices.first(where: \.isDefault).map { "System default (\($0.name))" } ?? "System default"
+    }
+
+    /// "Automatic (MacBook Pro Microphone)": the device Automatic would record from right now.
+    public static func automaticLabel(_ devices: [InputDevice], lidClosed: Bool = lidClosed()) -> String {
+        let using = resolve(automatic, in: devices, lidClosed: lidClosed).device ?? devices.first(where: \.isDefault)
+        return using.map { "Automatic (\($0.name))" } ?? "Automatic"
+    }
+
+    /// How long to wait for the first audio buffer: a Bluetooth mic first switches the headset to its call profile.
+    public static func firstBufferLimit(bluetooth: Bool) -> Double { bluetooth ? 4 : 1 }
+
+    /// The device a recording really uses: the chosen one, else the system default.
+    public static func effective(_ uid: String?, in devices: [InputDevice]) -> InputDevice? {
+        devices.first { $0.uid == uid } ?? devices.first(where: \.isDefault)
+    }
+
+    /// The MacBook lid is shut (clamshell). False on Macs without a lid or when it cannot be read.
+    public static func lidClosed() -> Bool {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return false }
+        defer { IOObjectRelease(root) }
+        let value = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)
+        return (value?.takeRetainedValue() as? Bool) ?? false
     }
 
     /// Every visible device with an input stream, in CoreAudio's order.
@@ -71,7 +112,13 @@ public enum Microphone {
             var hiddenSize = UInt32(MemoryLayout<UInt32>.size)
             if AudioObjectGetPropertyData(id, &h, 0, nil, &hiddenSize, &hidden) == noErr, hidden != 0 { return nil }
             guard let uid = string(id, kAudioDevicePropertyDeviceUID) else { return nil }
-            return (id, InputDevice(uid: uid, name: string(id, kAudioObjectPropertyName) ?? uid, isDefault: id == current))
+            var transport: UInt32 = 0
+            var t = address(kAudioDevicePropertyTransportType)
+            var transportSize = UInt32(MemoryLayout<UInt32>.size)
+            _ = AudioObjectGetPropertyData(id, &t, 0, nil, &transportSize, &transport)
+            let bluetooth = transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+            return (id, InputDevice(uid: uid, name: string(id, kAudioObjectPropertyName) ?? uid, isDefault: id == current,
+                                    isBluetooth: bluetooth, isBuiltIn: transport == kAudioDeviceTransportTypeBuiltIn))
         }
     }
 

@@ -53,7 +53,7 @@ let commands: [Command] = [
             params: [Param(name: "id", kind: .string, help: "Voice id from `talkread voices`, for example af_heart, bf_emma, qwen.us_warm, ff_siwis or qwen.fr_warm.", required: true, positional: true)], forceable: true),
     Command(name: "mic", summary: "List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.",
             example: "mic default",
-            params: [Param(name: "uid", kind: .string, help: "UID from `talkread mic`, or default for whatever macOS has as the default input. Leave out to list.", positional: true)]),
+            params: [Param(name: "uid", kind: .string, help: "UID from `talkread mic`, default for whatever macOS has as the default input, or auto for the default except this Mac's own microphone while Bluetooth headphones such as AirPods are the input. Leave out to list.", positional: true)]),
     Command(name: "dictate-start", summary: "Start dictating from the microphone.", example: "dictate-start", forceable: true),
     Command(name: "dictate-stop", summary: "Stop dictating and insert the text where the cursor is.", example: "dictate-stop", forceable: true),
     Command(name: "dictate-cancel", summary: "Cancel the dictation in progress, as Esc does: nothing is typed or kept.", example: "dictate-cancel", forceable: true),
@@ -223,6 +223,7 @@ func render(_ response: ControlResponse, command: String) {
     if command == "mic", let inputs = data["inputs"]?.arrayValue {
         let choice = data["choice"]?.stringValue ?? "default"
         print("default  System default" + (choice == "default" ? "  <- chosen" : ""))
+        print("auto     Automatic (this Mac's mic while Bluetooth headphones are the input)" + (choice == "auto" ? "  <- chosen" : ""))
         for v in inputs {
             guard let o = v.objectValue, let uid = o["uid"]?.stringValue else { continue }
             print("\(uid)  \(o["name"]?.stringValue ?? "")" + (o["default"]?.boolValue == true ? "  (system default)" : "")

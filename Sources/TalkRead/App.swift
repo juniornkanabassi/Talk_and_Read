@@ -213,7 +213,7 @@ enum TalkReadMain {
 
     /// Only an installed copy registers as a login item; builds and test runs never touch it.
     private func updateLoginItem(_ on: Bool) {
-        guard !TalkReadMain.invisibleChecks, Self.isInstalledCopy(Bundle.main.bundleURL.path) else { return }
+        guard !TalkReadMain.invisibleChecks, !Paths.isAlpha, Self.isInstalledCopy(Bundle.main.bundleURL.path) else { return }
         let service = SMAppService.mainApp
         let path = Bundle.main.bundleURL.path, key = "loginItemRegisteredPath"
         do {

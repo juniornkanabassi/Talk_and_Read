@@ -49,7 +49,8 @@ enum DictationError: LocalizedError, Equatable {
     @Published private(set) var levels = [Float](repeating: 0, count: 11)
     /// The latest partial transcript, kept through `.transcribing`.
     private(set) var lastPartial = ""
-    /// Settings.dictationMicrophone: the input for the next recording (nil = system default).
+    /// Settings.dictationMicrophone: the input for the next recording (nil = system default, `Microphone.automatic` =
+    /// the default unless it is a Bluetooth headset, then the Mac's own mic).
     var microphoneUID: String?
     /// Set while recording when the saved microphone is not connected and the default is used instead (the pill shows it).
     @Published private(set) var micNotice: String?
@@ -643,9 +644,14 @@ enum DictationError: LocalizedError, Equatable {
         pill?.show()
     }
 
+    /// `NSSound.play` waits on the audio server. With AirPods waking up or changing profile that held the main thread
+    /// for 1.5 to 5 s (freeze sample, 18 Nov): the mic opened late and the release landed first, so short dictations
+    /// came back empty ("Didn't catch that"). The chimes play on their own queue instead.
+    private static let chimes = DispatchQueue(label: "Talk & Read dictation sounds", qos: .userInitiated)
+
     private func play(_ name: String) {
         guard !TalkReadMain.invisibleChecks, !quiet, let sound = NSSound(named: name) else { return }
         sound.volume = 0.25
-        sound.play()
+        Self.chimes.async { sound.play() }
     }
 }
