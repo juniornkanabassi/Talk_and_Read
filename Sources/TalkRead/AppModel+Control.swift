@@ -80,7 +80,7 @@ extension AppModel {
             try checkOwner(r.caller, force: r.force)
             let id = reserve(r.caller)
             let doc: ImportedDocument
-            do { doc = try await Task.detached { try await Importer.load(url) }.value } catch {
+            do { doc = try await Task.detached { try Importer.load(url) }.value } catch {
                 if owner?.sessionID == id { owner = nil }
                 throw AppError(code: "failed", message: "Could not read \(url.lastPathComponent): \(error.localizedDescription)")
             }
@@ -119,7 +119,7 @@ extension AppModel {
             let id = try validVoice(raw)
             try claim(r)
             setVoice(id)
-            let v = voice(for: id)
+            let v = everyday(voice(for: id))
             return ["voice": .string(id), "language": .string(v.language), "speaking": .string(v.id)]
 
         case "mic":

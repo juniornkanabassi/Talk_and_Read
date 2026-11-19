@@ -26,7 +26,7 @@ enum Inserter {
     /// With `targetPID`, the paste chord goes to that process only (never the HID stream), so a test can never type
     /// into another app. Task cancellation and `isCurrent` are checked inside the pasteboard transaction with nothing
     /// awaited between them and the paste, so text whose utterance was cancelled meanwhile is never typed; once ⌘V is
-    /// out, the 500 ms wait before the restore runs in full even if the task is cancelled. With `requireField`, a focus
+    /// out, the gate's 500 ms wait before the restore runs in full even if the task is cancelled (it returns at once). With `requireField`, a focus
     /// that cannot take text (`takesText == false`) fails with `noField`: no ⌘V, the clipboard untouched. A paste into a focus
     /// that takes text (`takesText == true`) is `confirmed`; into an unknown one (nil) it still goes out, unconfirmed.
     @MainActor static func insert(_ text: String, targetPID: pid_t? = nil, requireField: Bool = false,
@@ -47,8 +47,8 @@ enum Inserter {
             // Refused while quitting: the pasteboard still holds the user's own clipboard, so no ⌘V may go out.
             guard gate.write(typed) != nil else { return .failed("Talk & Read is quitting") }
             guard postPaste(to: targetPID) else { return .failed("Could not send the paste keystroke") }
-            // Let the app read the pasteboard before it is restored. Not `Task.sleep`: cancellation would end it at once.
-            await withCheckedContinuation { done in DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { done.resume() } }
+            // Let the app read the pasteboard before it is restored; the gate waits, not us, so dictation is free at once.
+            gate.restoreAfterReturn(0.5)
             return .inserted(confirmed: field.takesText == true)
         }
     }

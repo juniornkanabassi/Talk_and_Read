@@ -197,7 +197,7 @@ enum SelfTestWindow {
         }
         original = fill()
         let copied = await gate.transaction { () -> TextCapture.Copied in
-            let before = pb.changeCount
+            let before = gate.prepareToChange()!   // as TextCapture.copySelection does: the snapshot is taken here
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { copy("copied by the app") }   // the app answering Edit ▸ Copy
             return await TextCapture.readCopy(gate: gate, before: before)
         }
@@ -211,7 +211,7 @@ enum SelfTestWindow {
         // Not ours: nothing is read and his newer copy is never restored over.
         _ = fill()
         let duringSettle = await gate.transaction { () -> TextCapture.Copied in
-            let before = pb.changeCount
+            let before = gate.prepareToChange()!
             copy("copied by the app")   // the app answers at once; the first observed change is this one
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) { copy("Junior's newer copy") }
             return await TextCapture.readCopy(gate: gate, before: before)
@@ -219,7 +219,7 @@ enum SelfTestWindow {
         let keptAfterSettle = pb.string(forType: .string) == "Junior's newer copy" && pb.pasteboardItems?.count == 1
         _ = fill()
         let beforeRead = await gate.transaction { () -> String? in
-            let before = pb.changeCount
+            let before = gate.prepareToChange()!
             copy("copied by the app")
             guard await gate.waitForChange(from: before, timeout: 0.3) else { return "not verified" }
             copy("Junior's newer copy")   // lands between the verified wait and the read

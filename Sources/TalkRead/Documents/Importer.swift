@@ -45,7 +45,9 @@ enum Importer {
     }
 
     /// Main actor: AppKit's HTML importer must run on the main thread (HTML, EPUB, and web pages use it).
-    @MainActor static func load(_ url: URL) throws -> ImportedDocument {
+    /// Runs where it is called (the app detaches it): file reads, PDF text and the EPUB unzip stay off the main thread
+    /// (9 Nov audit); only the HTML conversion, which AppKit needs on main, hops there.
+    static func load(_ url: URL) throws -> ImportedDocument {
         guard let kind = kind(for: url) else { throw Failure.unsupported(url.pathExtension) }
         let name = url.lastPathComponent
         let fallbackTitle = url.deletingPathExtension().lastPathComponent
@@ -68,7 +70,8 @@ enum Importer {
             doc = ImportedDocument(title: nonEmpty(title) ?? fallbackTitle, text: clean(s.string), kind: kind, pageStarts: nil)
         case "html":
             guard let data = try? Data(contentsOf: url) else { throw Failure.unreadable(name) }
-            let page = webText(html: decode(data, encodingName: nil), readability: false)
+            let html = decode(data, encodingName: nil)
+            let page = onMain { webText(html: html, readability: false) }
             doc = ImportedDocument(title: page.title ?? fallbackTitle, text: page.text, kind: kind, pageStarts: nil)
         default:
             doc = try epub(url, fallbackTitle: fallbackTitle)
@@ -124,7 +127,7 @@ enum Importer {
 
     // MARK: EPUB
 
-    @MainActor private static func epub(_ url: URL, fallbackTitle: String) throws -> ImportedDocument {
+    private static func epub(_ url: URL, fallbackTitle: String) throws -> ImportedDocument {
         let name = url.lastPathComponent
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("talkread-epub-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -151,10 +154,15 @@ enum Importer {
             guard let href = hrefs[id]?.components(separatedBy: "#").first,
                   let file = inside(dir, base.appendingPathComponent(href.removingPercentEncoding ?? href)),
                   let data = try? Data(contentsOf: file) else { continue }
-            let text = webText(html: decode(data, encodingName: nil), readability: false).text
+            let html = decode(data, encodingName: nil)
+            let text = onMain { webText(html: html, readability: false).text }
             if !isBlank(text) { chapters.append(text) }
         }
         return ImportedDocument(title: nonEmpty(title) ?? fallbackTitle, text: chapters.joined(separator: "\n\n"), kind: "epub", pageStarts: nil)
+    }
+
+    private static func onMain<T: Sendable>(_ work: @MainActor () -> T) -> T {
+        Thread.isMainThread ? MainActor.assumeIsolated(work) : DispatchQueue.main.sync { MainActor.assumeIsolated(work) }
     }
 
     /// Refuses any archive path that escapes the unzip folder.

@@ -4,6 +4,14 @@ import XCTest
 /// Read from here (1.0): the reveal key's state machine, a paragraph's start in plain text, the node join, and the
 /// two settings.
 final class ReadHereTests: XCTestCase {
+    func testOnlyT3CodesOwnInterfaceIsLimitedToTheChat() {
+        XCTAssertTrue(ReadHere.isT3Interface(url: URL(string: "t3code://app/thread/1")))
+        XCTAssertTrue(ReadHere.isT3Interface(url: nil), "no URL keeps the chat-only rule")
+        for preview in ["about:srcdoc", "data:text/html,<p>hi</p>", "http://localhost:5173/", "https://claude.ai/artifact/x", "file:///tmp/a.html"] {
+            XCTAssertFalse(ReadHere.isT3Interface(url: URL(string: preview)), preview)
+        }
+    }
+
     func testGlyphShowsOnceTheKeyIsHeldAloneForTheDelay() {
         var r = RevealState()
         XCTAssertEqual(r.handle(.keyDown, at: 0), [])
@@ -58,6 +66,12 @@ final class ReadHereTests: XCTestCase {
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("  Lead space kept.\r\nToday\r\n"), "  Lead space kept.")
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Meet at 22:48"), "Meet at 22:48")
         XCTAssertEqual(ReadHere.withoutTrailingTimestamp("22:48"), "22:48")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("I saved this plan.\u{FFFC}\u{FFFC}4:17\u{FFFC}\u{FFFC}\u{FFFC}Scroll to end\u{FFFC}"), "I saved this plan.")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Press Copy"), "Press Copy", "a word in the sentence stays")
+        XCTAssertEqual(ReadHere.withoutTrailingTimestamp("Use this label:\nCopy\n4:17"), "Use this label:\nCopy", "a last line that is a label stays")
+        XCTAssertEqual(ReadHere.withoutT3Tail("Run it again.3 changed files\u{FFFC}\u{FFFC}Open diffResources\u{FFFC}Sources/VideoPrompter/Presenter"), "Run it again.")
+        XCTAssertEqual(ReadHere.withoutT3Tail("I fixed 3 changed files in the tests."), "I fixed 3 changed files in the tests.", "prose stays")
+        XCTAssertEqual(ReadHere.withoutT3Tail("Done.\u{FFFC}\u{FFFC}4:17"), "Done.")
     }
 
     func testJoinKeepsLinesTogetherAndParagraphsApart() {
@@ -113,5 +127,29 @@ final class ReadHereTests: XCTestCase {
     func testAnOlderFileWithNoClashGetsTheDefault() throws {
         let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"readShortcut":{"keyCode":0,"modifiers":262144,"display":"⌃A"}}"#.utf8))
         XCTAssertEqual(old.readHereShortcut, Settings().readHereShortcut)
+    }
+
+    // MARK: hit tests that could reach our own process (the 7 Nov freezes)
+
+    private func win(_ x: Double, _ y: Double, _ w: Double, _ h: Double, layer: Int = 0, alpha: Double = 1, pid: Int32,
+                     name: String? = nil) -> ReadHere.ScreenWindow {
+        ReadHere.ScreenWindow(bounds: CGRect(x: x, y: y, width: w, height: h), layer: layer, alpha: alpha, pid: pid, name: name)
+    }
+
+    func testHitMayReachUsOnlyWhereOurWindowOrTheMenuBarIsOnTop() {
+        let me: Int32 = 10, chrome: Int32 = 20, server: Int32 = 1
+        let p = CGPoint(x: 500, y: 400)
+        let reach = { (w: [ReadHere.ScreenWindow]) in ReadHere.hitMayReachUs(w, at: p, pid: me, clickThrough: "HL") }
+        XCTAssertTrue(reach([win(400, 300, 300, 200, layer: 3, pid: me), win(0, 0, 1000, 800, pid: chrome)]), "our mini player on top")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, pid: chrome), win(400, 300, 300, 200, pid: me)]), "our window behind Chrome")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, layer: 3, pid: me, name: "HL"), win(0, 0, 1000, 800, pid: chrome)]), "the click-through highlight")
+        XCTAssertFalse(reach([win(0, 0, 1000, 800, alpha: 0, pid: me), win(0, 0, 1000, 800, pid: chrome)]), "an invisible window of ours")
+        XCTAssertTrue(reach([win(500, 400, 1, 1, layer: 2_147_483_630, pid: server), win(400, 300, 300, 200, pid: me)]),
+                      "the cursor's 1x1 window does not hide ours")
+        XCTAssertTrue(reach([win(0, 380, 1920, 30, layer: 24, pid: server)]), "the menu bar, where our status item lives")
+        XCTAssertTrue(reach([win(480, 380, 40, 30, layer: 25, pid: 99)]), "a status item")
+        XCTAssertTrue(reach([win(450, 350, 200, 300, layer: 101, pid: me)]), "our open menu")
+        XCTAssertFalse(reach([win(450, 350, 200, 300, layer: 101, pid: chrome)]), "another app's menu")
+        XCTAssertFalse(reach([]), "nothing there")
     }
 }

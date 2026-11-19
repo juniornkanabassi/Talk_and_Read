@@ -55,11 +55,17 @@ enum TextCapture {
         let focusedWindow = axElement(appElement, kAXFocusedWindowAttribute)
         let window = focusedWindow ?? focused.flatMap { axElement($0, kAXWindowAttribute) }
             ?? (axAttribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
-        if let c = selection(appElement: appElement, pid: pid, focused: focused, focusedWindow: focusedWindow, window: window) {
-            return withoutHiddenText(c)
-        }
+        let selected = selection(appElement: appElement, pid: pid, focused: focused, focusedWindow: focusedWindow, window: window)
+        // CodeMirror (Margin, Obsidian) builds only the lines near the screen, so AX holds just that part of a long
+        // selection (⌘A on a script); its own Copy serialises the whole selection, so that goes first there.
+        let codeMirror = (selected?.element ?? focused).map(isCodeMirror) ?? false
+        if let selected, !codeMirror { return withoutHiddenText(selected) }
         let secure = focused.map(isSecure) ?? false   // never copy from, or read the value of, a password field
-        if !secure {
+        // A text field that reports a bare caret has nothing to copy: pressing Copy there only waited 2 s for a change
+        // that never came (9 Nov audit). Not for other roles: PDFKit's page reports {0,0} over a real selection.
+        let caretOnly = focused.map { ["AXTextArea", "AXTextField", "AXComboBox"].contains(axAttribute($0, kAXRoleAttribute) as? String ?? "")
+            && selectedTextRange(of: $0).map { $0.location != kCFNotFound && $0.length == 0 } == true } ?? false
+        if !secure, !caretOnly {
             switch await copySelection(appElement: appElement) {
             case .text(let text):
                 // Claude's chat Copy serialises its screen reader headings too; the tree cannot place them in a copy. Not
@@ -77,6 +83,7 @@ enum TextCapture {
             case .nothing: break
             }
         }
+        if let selected { return withoutHiddenText(selected) }   // CodeMirror whose Copy gave nothing: what AX holds
         if !secure, let focused, let c = caretToEnd(focused, pid: pid, window: window) { return c }
         if let text = await gate.transaction({ clipboardText() }) {
             // An xterm.js terminal (Claude's, Codex's, VS Code's) draws its selection on a canvas that neither AX nor Edit ▸
@@ -86,6 +93,17 @@ enum TextCapture {
             return Capture(text: text, pid: pid, element: nil, window: terminal ? window : nil, selectionStart: nil, source: .clipboard)
         }
         return nil
+    }
+
+    /// Inside a CodeMirror editor: its content element (`cm-content`) or a line within it.
+    static func isCodeMirror(_ element: AXUIElement) -> Bool {
+        var e: AXUIElement? = element
+        for _ in 0..<4 {
+            guard let current = e else { return false }
+            if (axAttribute(current, "AXDOMClassList") as? [String])?.contains("cm-content") == true { return true }
+            e = axElement(current, kAXParentAttribute)
+        }
+        return false
     }
 
     static func isXterm(_ element: AXUIElement) -> Bool {

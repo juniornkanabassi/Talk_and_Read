@@ -20,7 +20,12 @@ import TalkReadCore
         rebuild()
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) { rebuild() }
+    /// macOS's menu indexing (Spotlight, Apple Intelligence) asks from a background thread; rebuilding there asserts in
+    /// NSMenu.m:1661 and the swallowed exception left SwiftUI locked (freezes, 7 Nov). It gets the last built menu.
+    nonisolated func menuNeedsUpdate(_ menu: NSMenu) {
+        guard Thread.isMainThread else { return }
+        MainActor.assumeIsolated { rebuild() }
+    }
 
     func rebuild() {
         menu.removeAllItems()

@@ -61,12 +61,29 @@ enum PointerCapture {
     /// The element under `point` (AX top-left coordinates) and its app; nil over our own windows or nothing.
     static func hit(_ point: CGPoint) -> (element: AXUIElement, pid: pid_t)? {
         precondition(!Thread.isMainThread, "System-wide AX hit tests must run on a worker")
+        // Over our own window the AX request is served in this process on this worker thread, where AppKit throws
+        // "NSWindow geometry should only be modified on the main thread" and leaves SwiftUI locked (freezes, 7 Nov).
+        guard !overOwnWindow(point) else { return nil }
         var found: AXUIElement?
         let result = AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &found)
         guard result == .success, let found else { return nil }
         var pid: pid_t = 0
         guard AXUIElementGetPid(found, &pid) == .success, pid != getpid() else { return nil }
         return (found, pid)
+    }
+
+    /// Whether a hit test at `point` could reach our own process (ReadHere.hitMayReachUs). Safe off the main thread.
+    static func overOwnWindow(_ point: CGPoint) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return true }   // unknown: skip this hover rather than risk a freeze
+        let windows = list.compactMap { info -> ReadHere.ScreenWindow? in
+            guard let dict = info[kCGWindowBounds as String] as? NSDictionary, let bounds = CGRect(dictionaryRepresentation: dict)
+            else { return nil }
+            return ReadHere.ScreenWindow(bounds: bounds, layer: info[kCGWindowLayer as String] as? Int ?? 0,
+                                         alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
+                                         pid: info[kCGWindowOwnerPID as String] as? Int32 ?? 0, name: info[kCGWindowName as String] as? String)
+        }
+        return ReadHere.hitMayReachUs(windows, at: point, pid: getpid(), clickThrough: Overlay.panelTitle)
     }
 
     /// The paragraph under `point`. `wake` first wakes the app's tree (Chromium and Electron build it on request), so a
@@ -194,7 +211,8 @@ enum PointerCapture {
     /// In T3 Code only the chat's timeline is read: the thread sidebar, the composer and the footer never get a glyph
     /// (Junior, 1 Nov). Elsewhere every paragraph counts.
     private static func inChat(_ element: AXUIElement, pid: pid_t, area: AXUIElement) -> Bool {
-        guard NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.t3tools.t3code" else { return true }
+        guard NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.t3tools.t3code",
+              ReadHere.isT3Interface(url: axAttribute(area, "AXURL") as? URL) else { return true }
         var current = element
         for _ in 0..<40 {
             if ((axAttribute(current, "AXDOMClassList") as? [String]) ?? []).contains(where: { $0.hasPrefix("messages-timeline-scroll") }) { return true }
@@ -378,7 +396,7 @@ enum PointerCapture {
                                                      root: area, selection: nil)
             }
             var cut = TextCapture.withoutHiddenText(c, root: area, selection: (range as! AXTextMarkerRange))
-            if message != nil { cut.text = ReadHere.withoutTrailingTimestamp(cut.text) }   // the T3 message's time under it ("22:48")
+            if message != nil { cut.text = ReadHere.withoutT3Tail(cut.text) }   // the T3 message's time under it ("22:48")
             return cut
         }
         // No text markers: the page's text nodes from the block on, in document order.
@@ -388,7 +406,7 @@ enum PointerCapture {
             return (node.text, f.map { Double($0.minY) }, f.map { Double($0.maxY) }, f.map { Double($0.minX) }, f.map { Double($0.maxX) })
         })
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let ns = (message != nil ? ReadHere.withoutTrailingTimestamp(text) : text) as NSString
+        let ns = (message != nil ? ReadHere.withoutT3Tail(text) : text) as NSString
         let clipped = ns.length > maxText ? ns.substring(with: ns.rangeOfComposedCharacterSequences(for: NSRange(location: 0, length: maxText))) : ns as String
         // No markers to place hidden nodes with: in Claude's chat the text-only net still drops its headings.
         return TextCapture.withoutHiddenText(Capture(text: clipped, pid: block.pid, element: block.element, window: window, selectionStart: nil, source: .pointer),

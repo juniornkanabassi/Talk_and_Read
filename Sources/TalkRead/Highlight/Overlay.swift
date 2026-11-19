@@ -6,6 +6,7 @@ import AppKit
 import TalkReadCore
 
 @MainActor final class Overlay {
+    nonisolated static let panelTitle = "Talk & Read highlight"
     struct Style {
         /// H1: today's look is `.box`; the others are for a Settings ▸ Highlight style row.
         enum Shape: String { case box, outline, underline }
@@ -126,6 +127,7 @@ import TalkReadCore
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
+        panel.title = Self.panelTitle   // PointerCapture.overOwnWindow looks through it by this name
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false   // ARC owns it; close() only frees the window server side
         let view = NSView(frame: NSRect(origin: .zero, size: frame.size))

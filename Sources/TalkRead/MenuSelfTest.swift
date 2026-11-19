@@ -50,6 +50,16 @@ enum MenuSelfTest {
         check(TalkReadMain.isDisposableHome("/private/tmp/talkread-review-home"), "headless check accepts disposable home")
         check(!TalkReadMain.isDisposableHome("/Users/review-fixture/Library/Application Support/Talk and Read") && !TalkReadMain.isDisposableHome("/private/tmp"),
               "headless check rejects real home and temporary root")
+        // macOS's menu indexing asks for an update off the main thread (the 7 Nov NSMenu.m:1661 freezes).
+        let barMenu = MenuBarMenu(model: model, openMain: {}, openSettings: {}, openOnboarding: {})
+        let before = barMenu.menu.items
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) let unsafeMenu = barMenu
+        DispatchQueue.global().async { unsafeMenu.menuNeedsUpdate(unsafeMenu.menu); done.signal() }
+        done.wait()
+        check(barMenu.menu.items.elementsEqual(before, by: ===), "menu bar menu is left alone when asked off the main thread")
+        barMenu.menuNeedsUpdate(barMenu.menu)
+        check(!barMenu.menu.items.isEmpty && !barMenu.menu.items.elementsEqual(before, by: ===), "menu bar menu rebuilds on the main thread")
         print("menu self-test: \(failed == 0 ? "PASS" : "FAIL"), \(failed) failures")
         return failed == 0 ? 0 : 1
     }

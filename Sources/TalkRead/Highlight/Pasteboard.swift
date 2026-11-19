@@ -28,16 +28,37 @@ actor PasteboardGate {
     /// which is why quitting goes through `shutdown(grace:)`.
     func transaction<T>(_ body: @MainActor () async throws -> T) async rethrows -> T {
         if busy { await withCheckedContinuation { waiters.append($0) } } else { busy = true }
-        defer { handOver() }
-        await begin()
-        do {
-            let result = try await body()
+        // No snapshot yet: `prepareToChange` takes it just before the first change, so a read-only transaction never
+        // forces another app's promised data (a big image) to render on the main thread (9 Nov).
+        await clearSnapshot()
+        let result: T
+        do { result = try await body() } catch {
+            _ = await takeLinger()
             await restore()
-            return result
-        } catch {
-            await restore()
+            handOver()
             throw error
         }
+        // A body that asked to linger (a paste the app has yet to read) returns now; the gate stays held and restores
+        // after the wait, so the caller is not kept waiting and the next transaction still queues behind the restore.
+        if let seconds = await takeLinger() {
+            Task { await self.finish(after: seconds) }
+        } else {
+            await restore()
+            handOver()
+        }
+        return result
+    }
+
+    /// Inside a body: keep the transaction (and its temporary pasteboard text) for `seconds` after the body returns,
+    /// then restore. Runs in full even if the caller is cancelled.
+    @MainActor func restoreAfterReturn(_ seconds: Double) { linger = seconds }
+    @MainActor private var linger: Double?
+    @MainActor private func takeLinger() -> Double? { defer { linger = nil }; return linger }
+
+    private func finish(after seconds: Double) async {
+        await pause(seconds)
+        await restore()
+        handOver()
     }
 
     /// Returns once no transaction is running or queued (immediately when idle).
@@ -132,6 +153,8 @@ actor PasteboardGate {
         let items: [[(type: String, data: Data)]]
         let changeCount: Int
     }
+
+    @MainActor private func clearSnapshot() { snapshot = nil; ours = nil }
 
     @MainActor private func begin() {
         ours = nil

@@ -113,6 +113,19 @@ import TalkReadCore
         self.fallback = fallback
         self.rate = rate
         player.rate = rate
+        player.onIdle = { [weak self] in
+            // Everything queued has rendered, so the clock's tick ends the read within the output latency. If the clock
+            // froze (an output glitch with no change notice) the read would stay "playing" in silence: end it anyway.
+            guard let self else { return }
+            let gen = self.generation
+            Task { @MainActor [weak self] in
+                // Rendered is not yet heard: AirPlay's output latency is about 2 s, so wait well past it.
+                try? await Task.sleep(for: .seconds(4))
+                guard let self, gen == self.generation, self.state == .playing, self.doneEnqueueing else { return }
+                Log.write("read: ended by the idle backstop, the clock had stopped")
+                self.finish()
+            }
+        }
         player.onInterrupted = { [weak self] in
             // Device change, paused or not: the player dropped its queue, so the producer and its bookkeeping are stale.
             // Stop them; resume restarts synthesis at the word that was playing.
@@ -161,7 +174,14 @@ import TalkReadCore
         producer?.cancel()
         ticker?.cancel()
         player.reset()
+        if [.preparing, .playing, .paused].contains(state) { logEnd("stopped") }   // a failed read has logged already
         if state != .finished { state = .finished }
+    }
+
+    /// One line per read in talkread.log, so a bad day on one Mac can be read back afterwards (Junior, 7 Nov 2026).
+    private func logEnd(_ how: String) {
+        let seconds = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
+        Log.write("read ended: \(how) at word \((currentToken ?? 0) + 1) of \(tokens.count) after \(seconds) s, first audio \(firstAudioMs.map { "\($0) ms" } ?? "none")")
     }
 
     func skip(sentences: Int) {
@@ -508,9 +528,26 @@ import TalkReadCore
             return SynthChunk(samples: [], sampleRate: Player.sampleRate, words: [])   // e.g. a chunk that was only a URL
         }
         let engine = engines.engine(for: effectiveVoice)
+        let speed = nativeSpeed == 1 ? 1 : TalkReadCore.Settings.kokoroSetting(forPace: nativeSpeed)
+        let id = effectiveVoice.id, gen = generation
+        // A stuck prediction must not leave the read on "Preparing…" for ever (9 Nov audit). A timer beside the call, not
+        // a wrapper around it: wrapping cost 220 ms of first audio. After the limit the system voice reads on from here.
+        let stallGuard = engine.kind == .neural ? Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.chunkLimit))
+            guard !Task.isCancelled, let self, gen == generation, state == .preparing || state == .playing else { return }
+            Log.write("read: the voice gave no audio for \(Int(Self.chunkLimit)) s; \(systemVoice.name) reads on")
+            effectiveVoice = systemVoice
+            fallbackReason = "Switched to \(systemVoice.name) because \(voice.name) stopped responding"
+            restart(from: restartToken ?? currentToken ?? startToken)
+        } : nil
+        defer { stallGuard?.cancel() }
         do {
-            return try await engine.synthesize(speakable, voice: effectiveVoice.id,
-                                               speed: nativeSpeed == 1 ? 1 : TalkReadCore.Settings.kokoroSetting(forPace: nativeSpeed))
+            do { return try await engine.synthesize(speakable, voice: id, speed: speed) }
+            catch where engine.kind == .neural && !(error is CancellationError) {
+                // One-off Neural Engine prediction failures (2 and 7 Nov) passed on the next read: try once more first.
+                Log.write("read: neural voice failed (\(error.localizedDescription)); trying the chunk once more")
+                return try await engine.synthesize(speakable, voice: id, speed: speed)
+            }
         } catch let error where engine.kind == .neural && !(error is CancellationError) {
             if nativeSpeed != 1 { throw FastPaceFailed(underlying: error) }
             let retry = systemVoice
@@ -518,6 +555,9 @@ import TalkReadCore
             return try await engines.system.synthesize(speakable, voice: retry.id)
         }
     }
+
+    /// A Kokoro chunk takes about 0.3 s, but the first after launch includes the model load (8 to 14 s): 30 s is stuck.
+    static let chunkLimit = 30.0
 
     /// Kokoro failed while speaking faster itself, so a 1x retry cannot join its queue.
     private struct FastPaceFailed: Error { let underlying: Error }
@@ -559,6 +599,7 @@ import TalkReadCore
         producer?.cancel()
         ticker?.cancel()
         player.reset()
+        logEnd("finished")
         state = .finished
     }
 
@@ -567,6 +608,7 @@ import TalkReadCore
         producer?.cancel()
         ticker?.cancel()
         player.reset()
+        logEnd("failed (\(message))")
         state = .failed(message)
     }
 }

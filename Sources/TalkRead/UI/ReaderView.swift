@@ -196,9 +196,8 @@ private struct ReaderPage: View {
             model.savePosition(item, token: token)
             lastSaved = Date()
         }
-        .onChange(of: state) { _, s in
-            if let token = current, s == .paused || s == .finished { model.savePosition(item, token: s == .finished ? doc.tokens.count - 1 : token) }
-        }
+        // No save on a state change: stop() also reports .finished, so saving the end there lost the place (9 Nov).
+        // AppModel saves on pause and stop, and resets to 0 on a real finish.
     }
 
     private var transport: some View {

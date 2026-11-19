@@ -105,6 +105,9 @@ enum TalkReadMain {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Any accessibility call to another app gives up after 2 s instead of macOS's 6 s, so an app that has stopped
+        // answering can no longer hold our main thread long enough to freeze us (9 Nov audit).
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
         if TalkReadMain.invisibleChecks {
             // Agent copies expose only their disposable control socket, never global shortcuts or launch side effects.
             Task {
@@ -114,6 +117,7 @@ enum TalkReadMain {
             }
             return
         }
+        Watchdog.start()
         // Sparkle: checks at launch and daily; installs only after the user agrees in its window. Off without SUFeedURL.
         Updates.shared.start()
         NSApp.mainMenu = Self.mainMenu(delegate: self)
