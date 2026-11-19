@@ -118,12 +118,12 @@ final class SpeakableTests: XCTestCase {
     }
 
     func testFilePathsAreSpokenAsTheirFileName() {
-        let s = "Saved to /Users/junior/Documents/notes/plan.md, then ~/Documents/JuniorOS/AGENTS.md."
+        let s = "Saved to /Users/junior/Documents/notes/plan.md, then ~/JuniorOS/AGENTS.md."
         let sp = make(s)
         XCTAssertEqual(sp.text, "Saved to plan.md, then AGENTS.md.")
         // the name stands for the whole path, so the highlight covers what is on screen
         XCTAssertEqual(origin(sp, "plan.md", s), "/Users/junior/Documents/notes/plan.md")
-        XCTAssertEqual(origin(sp, "AGENTS.md", s), "~/Documents/JuniorOS/AGENTS.md")
+        XCTAssertEqual(origin(sp, "AGENTS.md", s), "~/JuniorOS/AGENTS.md")
         XCTAssertEqual(make("Open file:///Users/j/01%20About%20Me/Talk%20%26%20Read.md now").text, "Open Talk & Read.md now")
         XCTAssertEqual(make("In /mnt/project-files/brief.pdf").text, "In brief.pdf")
         XCTAssertEqual(make("The folder /Users/j/Talk/ is new").text, "The folder Talk is new")   // no stray "/"
@@ -165,7 +165,7 @@ final class SpeakableTests: XCTestCase {
                        "See guide now and then more words here.")
         XCTAssertEqual(read("Saved to /Users/junior/Documents/notes/plan.md, then done."), "Saved to plan.md, then done.")
         let long = "Hello there. " + String(repeating: "word ", count: 50)
-            + "[the long link label](/Users/junior.nkanabassi/Documents/JuniorOS/02 Projects/Development/Talk & Read/Outputs/guide.md) end."
+            + "[the long link label](/Users/junior.nkanabassi/JuniorOS/02 Projects/Development/Talk & Read/Outputs/guide.md) end."
         XCTAssertEqual(read(long), "Hello there. " + String(repeating: "word ", count: 50) + "the long link label end.")
         let code = String(repeating: "word ", count: 30) + "the file `/Users/j/02 Projects/Talk & Read/a long folder name/guide.md` is new."
         XCTAssertEqual(read(code), String(repeating: "word ", count: 30) + "the file guide.md is new.")

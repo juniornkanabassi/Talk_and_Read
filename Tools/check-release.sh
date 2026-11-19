@@ -20,7 +20,7 @@ zmodload zsh/datetime
 if [[ -n ${TALKREAD_SOURCE:-} ]]; then SRC=$TALKREAD_SOURCE
 elif [[ -n ${TALKREAD_PROJECT:-} ]]; then SRC="$TALKREAD_PROJECT/Source"
 elif [[ -f ${0:A:h:h}/Resources/Info.plist ]]; then SRC=${0:A:h:h}
-else SRC="$HOME/Documents/JuniorOS/02 Projects/Development/Talk & Read/Source"; fi
+else SRC="$HOME/JuniorOS/02 Projects/Development/Talk & Read/Source"; fi
 PROJECT="${TALKREAD_PROJECT:-${SRC:h}}"
 CHECKLIST="${TALKREAD_CHECKLIST:-$PROJECT/00 Project State/Acceptance checklist.md}"
 ROOT="${TALKREAD_CHECK_ROOT:-/private/tmp/talkread-checker}"
