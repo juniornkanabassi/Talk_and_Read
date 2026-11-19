@@ -131,6 +131,7 @@ import TalkReadCore
     private final class ClipAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var done: (() -> Void)?
         let fallbackNotice: String? = nil
         let samples: [Float]

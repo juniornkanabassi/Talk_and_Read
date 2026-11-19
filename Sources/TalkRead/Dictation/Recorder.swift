@@ -15,6 +15,9 @@ import TalkReadCore
     /// Bluetooth mic, which first switches the headset to its call profile) when no audio comes, and throws
     /// `RecorderError.stopped` if `stop()` comes first. A new `start()` stops any earlier input.
     func start() async throws
+    /// Called once by the next `start()`, on the main thread, as soon as the input is live (true), before its first
+    /// buffer, or cannot start at all (false).
+    var onStarted: ((Bool) -> Void)? { get set }
     /// Stops the input. Nothing is kept: the recogniser has had every buffer through `onBuffer`.
     func stop()
     /// Set by `start()` when the chosen input could not be opened (unplugged after it was resolved) and the system default
@@ -43,11 +46,10 @@ final class Recorder: DictationAudio {
     private(set) var fallbackNotice: String?
     /// Called on the main thread when the input is lost mid-recording and cannot be reopened (what was said so far stays).
     var onLost: ((String) -> Void)?
-    /// Called once by the next `start()`, on the main thread, as soon as the input has started (or cannot start at all):
-    /// the pill shows then, so making it never holds up the microphone. The start sound waits for the first audio: one
-    /// started while the engine was being made was lost (alpha, 19 Nov), and one waking the speakers while the input
-    /// started held the input up by 80 to 300 ms.
-    var onStarted: (() -> Void)?
+    /// True once the input is live: the pill and the start sound come then, so neither holds up the microphone. A sound
+    /// started while the engine was being made was lost, and one started while it was being prepared held the start up
+    /// 50 to 150 ms; waiting for the first buffer as well made it 0.7 s late on Control+` (alpha, 19 Nov).
+    var onStarted: ((Bool) -> Void)?
     /// Selects `uid` as the engine's input; false when it is gone or will not open. Replaceable so the self-test can inject
     /// that failure without touching a device.
     var selectDevice: (String, AVAudioEngine) -> Bool = { uid, engine in
@@ -55,8 +57,9 @@ final class Recorder: DictationAudio {
         return (try? engine.inputNode.auAudioUnit.setDeviceID(device)) != nil
     }
     private var engine: AVAudioEngine?
-    /// An engine made when the hold key went down, on `uid`, for the recording that may follow (`prebuild`). Never started.
-    private var spare: (engine: AVAudioEngine, uid: String?, device: AudioDeviceID?, at: TimeInterval)?
+    /// An engine made ahead, on `uid`, for the recording that may follow (`prebuild`). Never started.
+    private typealias Spare = (engine: AVAudioEngine, uid: String?, device: AudioDeviceID?, at: TimeInterval, keep: Bool)
+    private var spare: Spare?
     private let lock = NSLock()                                 // guards the three below (the tap runs on the audio thread)
     private var first: Result<Void, Error>?                  // how the wait for the first buffer ended
     private var firstWaiter: CheckedContinuation<Void, Error>?
@@ -70,7 +73,7 @@ final class Recorder: DictationAudio {
 
     @MainActor func start() async throws {
         guard !TalkReadMain.invisibleChecks, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            opening()                                           // the pill says why
+            opening(false)                                      // the pill says why
             throw RecorderError.noPermission
         }
         stop()
@@ -100,9 +103,10 @@ final class Recorder: DictationAudio {
     /// attempt is cleaned up and the whole opening runs once more on a fresh default engine (Sol verification 8). The
     /// saved choice is never changed. Throws `noDevice` when nothing starts.
     @MainActor func openInput(session id: Int) throws {
-        defer { opening() }
+        var live = false
+        defer { opening(live) }
         if let spare = takeSpare() {
-            do { try (startInput ?? begin)(spare, id); fallbackNotice = nil; return } catch {}   // gone stale: open afresh
+            do { try (startInput ?? begin)(spare, id); fallbackNotice = nil; live = true; return } catch {}   // gone stale: open afresh
         }
         let (engine, notice) = makeEngine()
         fallbackNotice = notice
@@ -113,25 +117,36 @@ final class Recorder: DictationAudio {
             fallbackNotice = Microphone.fallbackNotice(Microphone.inputs())
             do { try (startInput ?? begin)(AVAudioEngine(), id) } catch { stop(); throw RecorderError.noDevice }
         }
+        live = true
     }
 
-    @MainActor private func opening() {
+    @MainActor private func opening(_ live: Bool) {
         let call = onStarted
         onStarted = nil
-        call?()
+        call?(live)
     }
 
-    /// The hold key went down: makes the next recording's engine on `uid` (nil = the system default) now, inside the
-    /// 150 ms hold delay, so the start only has to start it (making it took about 70 ms). It is never started here, so
-    /// nothing is heard and the mic is not in use; unused, it is dropped after a second.
-    @MainActor func prebuild(uid: String?) {
-        guard engine == nil, spare == nil else { return }
+    /// Makes the next recording's engine on `uid` (nil = the system default) now, so the start only has to start it
+    /// (making it took 70 to 110 ms). It is never started here, so nothing is heard and the mic is not in use. The hold
+    /// key's press makes one inside the 150 ms hold, dropped unused after a second; `keep` (made between dictations, for
+    /// Control+` and the next hold) stays until a start uses it or finds the input changed.
+    @MainActor func prebuild(uid: String?, keep: Bool = false) {
+        guard engine == nil else { return }
+        if let s = spare {
+            if usable(s, for: uid) { return }
+            spare = nil
+            Self.release(s.engine)
+        }
         let (made, notice) = build(uid)
         guard notice == nil else { Self.release(made); return }
-        let at = ProcessInfo.processInfo.systemUptime
-        spare = (made, uid, uid == nil ? Microphone.defaultInputID() : nil, at)
+        spare = (made, uid, Self.device(for: uid), ProcessInfo.processInfo.systemUptime, keep)
+        guard !keep else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.spareLife) { [weak self] in
-            MainActor.assumeIsolated { if let self, self.spare?.engine === made { _ = self.takeSpare() } }
+            MainActor.assumeIsolated {
+                guard let self, let s = self.spare, s.engine === made else { return }
+                self.spare = nil
+                Self.release(made)
+            }
         }
     }
 
@@ -139,15 +154,22 @@ final class Recorder: DictationAudio {
     /// The engine `prebuild` made and nothing has used yet (the self-test).
     var spareEngine: AVAudioEngine? { spare?.engine }
 
-    /// The spare engine when it was made for this recording's input in the last second (the default input not changed
-    /// since); otherwise it is dropped and nil.
+    /// The spare engine when it was made for this recording's input and that input is still the same device (the default
+    /// not changed, the chosen mic not replugged); otherwise it is dropped and nil.
     @MainActor private func takeSpare() -> AVAudioEngine? {
         guard let s = spare else { return nil }
         spare = nil
-        let fresh = s.uid == microphoneUID && ProcessInfo.processInfo.systemUptime - s.at < Self.spareLife
-            && (s.uid != nil || s.device == Microphone.defaultInputID())
-        guard fresh else { Self.release(s.engine); return nil }
+        guard usable(s, for: microphoneUID) else { Self.release(s.engine); return nil }
         return s.engine
+    }
+
+    private func usable(_ s: Spare, for uid: String?) -> Bool {
+        s.uid == uid && (s.keep || ProcessInfo.processInfo.systemUptime - s.at < Self.spareLife) && s.device == Self.device(for: uid)
+    }
+
+    private static func device(for uid: String?) -> AudioDeviceID? {
+        guard let uid else { return Microphone.defaultInputID() }
+        return Microphone.deviceID(uid: uid)
     }
 
     /// Frees a stopped engine off the main thread: freeing one took about 100 ms there, right after the key was let go,

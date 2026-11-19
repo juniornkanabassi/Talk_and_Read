@@ -232,6 +232,7 @@ import TalkReadCore
     private final class NoAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var fallbackNotice: String? { nil }
         func start() async throws { throw RecorderError.noDevice }
         func stop() {}
@@ -240,6 +241,7 @@ import TalkReadCore
     private final class PacedAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var fallbackNotice: String? { nil }
         var samples: [Float] = []
         var delivered = false

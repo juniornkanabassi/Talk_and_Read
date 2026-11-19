@@ -85,6 +85,17 @@ public enum Microphone {
         return id
     }
 
+    /// The system default output is Bluetooth (AirPods), or cannot be read: making an input engine joins the mic to the
+    /// default output, which could move a headset to its call profile.
+    public static func defaultOutputMayBeBluetooth() -> Bool {
+        var id: AudioDeviceID = 0, transport: UInt32 = 0
+        var a = address(kAudioHardwarePropertyDefaultOutputDevice), t = address(kAudioDevicePropertyTransportType)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size), transportSize = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &id) == noErr,
+              AudioObjectGetPropertyData(id, &t, 0, nil, &transportSize, &transport) == noErr else { return true }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
     /// Calls `onChange` (on the main queue) when a device is plugged in or removed, or the default input changes.
     /// ponytail: listeners live for the process; add removal if anything but the app-wide list ever observes.
     public static func observe(_ onChange: @escaping @Sendable () -> Void) {

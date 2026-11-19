@@ -278,6 +278,8 @@ enum TalkReadMain {
             keys.recording = recording
             keys.start()
             hotkeys = keys
+            model.dictation.isReading = { [weak self] in self?.reading == true }
+            model.dictation.readyEngine()                       // the first Control+` starts as fast as the rest
         }
         if hotkeys != nil, !windows.values.contains(where: Self.windowIsOpen) {
             pollTimer?.invalidate()

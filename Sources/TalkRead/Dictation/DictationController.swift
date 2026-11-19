@@ -190,6 +190,7 @@ enum DictationError: LocalizedError, Equatable {
         let gen = generation
         pressedAt = ProcessInfo.processInfo.systemUptime
         soundAt = nil
+        liveAt = nil
         watcher?.cancel()                                         // a new dictation ends the last one's watch
         offering = nil
         pillToken += 1                                            // the last result's hide no longer applies
@@ -239,14 +240,31 @@ enum DictationError: LocalizedError, Equatable {
         recorder.prebuild(uid: mic.device?.uid)
     }
 
+    /// Makes the next recording's engine while nothing is recorded or read, so the next start, Control+` included (no hold
+    /// to make it in), only has to start it: making it took 70 to 110 ms after the key (alpha, 19 Nov). Kept until used;
+    /// the start drops it if the input changed. Never with a Bluetooth input or output: making an engine joins the mic to
+    /// the output, and AirPods could switch to their call profile.
+    func readyEngine() {
+        guard owner == nil, !quiet, !isReading(), let recorder = audio as? Recorder,
+              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized, !Microphone.defaultOutputMayBeBluetooth() else { return }
+        let inputs = Microphone.inputs()
+        let mic = Microphone.resolve(microphoneUID, in: inputs)
+        guard mic.notice == nil, Microphone.effective(mic.device?.uid, in: inputs)?.isBluetooth == false else { return }
+        recorder.prebuild(uid: mic.device?.uid, keep: true)
+    }
+
+    /// A read is playing (the app sets it): no engine is made then, as it would briefly join the mic to the voice's output.
+    var isReading: () -> Bool = { false }
+
     /// When the hold key went down, and the microphone `primeHold` resolved then.
     private var heldAt: TimeInterval = 0
     private var primed: (at: TimeInterval, mic: (device: InputDevice?, notice: String?))?
 
     /// When the key was let go, for the log's "text N ms after release".
     private var releasedAt: TimeInterval?
-    /// When the key was pressed and the start sound began, for the log's "mic open N ms after the key".
+    /// When the key was pressed, the input went live and the start sound began, for the log's timings.
     private var pressedAt: TimeInterval = 0
+    private var liveAt: TimeInterval?
     private var soundAt: TimeInterval?
 
     func stop(insert: Bool, caller: String, force: Bool = false) throws {
@@ -410,12 +428,15 @@ enum DictationError: LocalizedError, Equatable {
         // The microphone is asked for only by the current utterance, and only while it is still recording: a stale
         // task never starts audio (it would stop the newer utterance's input) and a stop that came first is honoured.
         guard gen == generation else { return nil }
+        defer { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.readyEngine() } }   // after the Pop
         guard case .recording = state else { return released() }
-        // The microphone starts now, after any drain, then the pill shows; the start sound waits for the first audio.
-        if let recorder = audio as? Recorder {
-            recorder.onStarted = { [weak self] in if self?.generation == gen { self?.showPill() } }
-        } else {
+        // The microphone starts now, after any drain; the pill and the start sound come once it is live.
+        audio.onStarted = { [weak self] live in
+            guard let self, generation == gen else { return }
             showPill()
+            guard live, case .recording = state else { return }
+            liveAt = ProcessInfo.processInfo.systemUptime
+            play(Self.startSound, gen: gen)
         }
         // Decided per recording, never mid-recording; the hold key's press resolved it a moment ago.
         let fresh = primed.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < Recorder.spareLife ? $0.mic : nil }
@@ -438,10 +459,11 @@ enum DictationError: LocalizedError, Equatable {
         }
         guard gen == generation else { return nil }               // discard() has already stopped the input
         if let notice = audio.fallbackNotice { micNotice = notice }   // the chosen mic went away after it was resolved
-        if case .recording = state { play(Self.startSound, gen: gen) } else { audio.stop() }   // stopped while starting
+        if case .recording = state {} else { audio.stop() }       // stopped while starting
         let began = ProcessInfo.processInfo.systemUptime
         // From the key going down: the hold key's press (the 150 ms hold included), else the toggle or a control call.
-        let pressed = pressedAt - heldAt < 1 ? heldAt : pressedAt   // the sound's time is read when the line is written
+        let held = pressedAt - heldAt < 1, pressed = held ? heldAt : pressedAt   // the sound's time is read at the log line
+        let via = held ? "right-Option hold" : owner == Self.user ? "shortcut" : "control"
         releasedAt = nil
         let raw: Transcript
         do { raw = try await transcript.value } catch {
@@ -464,7 +486,7 @@ enum DictationError: LocalizedError, Equatable {
         // Re-checked inside the pasteboard transaction right before the paste: a cancelled utterance is never typed.
         let result = insertOnStop ? await insert(text, nil, true, { [weak self] in self?.generation == gen }) : .inserted(confirmed: false)
         guard gen == generation else { return nil }
-        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, typed \(Int((ProcessInfo.processInfo.systemUptime - (releasedAt ?? heard)) * 1000)) ms after release, first audio \(Int((began - pressed) * 1000)) ms after the key, start sound \(soundAt.map { "\(Int(($0 - pressed) * 1000)) ms" } ?? "not played"), \(result.landed ? "inserted" : "not inserted")")
+        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, typed \(Int((ProcessInfo.processInfo.systemUptime - (releasedAt ?? heard)) * 1000)) ms after release, by \(via): mic live \(liveAt.map { "\(Int(($0 - pressed) * 1000)) ms" } ?? "?"), first audio \(Int((began - pressed) * 1000)) ms after the key, start sound \(soundAt.map { "\(Int(($0 - pressed) * 1000)) ms" } ?? "not played"), \(result.landed ? "inserted" : "not inserted")")
         if result != .refusedSecure {
             remember(text, app: app, bundleID: bundleID)   // never keep what was said into a password field
         }
