@@ -118,7 +118,10 @@ enum DictationError: LocalizedError, Equatable {
         self.audio = audio ?? Recorder()
         let silent: Chimes.Make = { _ in nil }
         self.chimes = chimes ?? Chimes(make: TalkReadMain.invisibleChecks ? silent : Chimes.systemSound)
-        if chimes == nil, !TalkReadMain.invisibleChecks { self.chimes.prepare([Self.startSound, Self.stopSound]) }
+        if chimes == nil, !TalkReadMain.invisibleChecks {
+            self.chimes.prepare([Self.startSound, Self.stopSound])
+            DispatchQueue.global(qos: .utility).async { _ = Microphone.inputs() }   // the first listing takes ~400 ms
+        }
         self.asr = asr ?? Transcriber()
         self.multilingual = multilingual ?? ParakeetV3Transcriber()
         self.historyWriter = historyWriter
@@ -413,8 +416,7 @@ enum DictationError: LocalizedError, Equatable {
         if let notice = audio.fallbackNotice { micNotice = notice }   // the chosen mic went away after it was resolved
         if case .recording = state {} else { audio.stop() }   // stopped while the microphone was starting
         let began = ProcessInfo.processInfo.systemUptime
-        let opened = "mic open \(Int((began - pressedAt) * 1000)) ms after the key, start sound "
-            + (soundAt.map { "\(Int(($0 - pressedAt) * 1000)) ms" } ?? "not played")
+        let pressed = pressedAt                                   // the sound's time is read when the line is written
         releasedAt = nil
         let raw: Transcript
         do { raw = try await transcript.value } catch {
@@ -437,7 +439,7 @@ enum DictationError: LocalizedError, Equatable {
         // Re-checked inside the pasteboard transaction right before the paste: a cancelled utterance is never typed.
         let result = insertOnStop ? await insert(text, nil, true, { [weak self] in self?.generation == gen }) : .inserted(confirmed: false)
         guard gen == generation else { return nil }
-        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, \(opened), \(result.landed ? "inserted" : "not inserted")")
+        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, mic open \(Int((began - pressed) * 1000)) ms after the key, start sound \(soundAt.map { "\(Int(($0 - pressed) * 1000)) ms" } ?? "not played"), \(result.landed ? "inserted" : "not inserted")")
         if result != .refusedSecure {
             remember(text, app: app, bundleID: bundleID)   // never keep what was said into a password field
         }
