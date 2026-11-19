@@ -43,6 +43,10 @@ final class Recorder: DictationAudio {
     private(set) var fallbackNotice: String?
     /// Called on the main thread when the input is lost mid-recording and cannot be reopened (what was said so far stays).
     var onLost: ((String) -> Void)?
+    /// Called once by the next `start()`, on the main thread, as soon as the input's engine exists and before it starts
+    /// (or when it cannot start at all): the start sound. Making the engine briefly opens the default output, and doing
+    /// that while the sound was starting on it lost the sound (alpha, 19 Nov).
+    var onOpening: (() -> Void)?
     /// Selects `uid` as the engine's input; false when it is gone or will not open. Replaceable so the self-test can inject
     /// that failure without touching a device.
     var selectDevice: (String, AVAudioEngine) -> Bool = { uid, engine in
@@ -62,8 +66,10 @@ final class Recorder: DictationAudio {
     private var reopens = 0
 
     @MainActor func start() async throws {
-        guard !TalkReadMain.invisibleChecks,
-              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw RecorderError.noPermission }
+        guard !TalkReadMain.invisibleChecks, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            opening()                                           // the sound still plays, as before; the pill says why
+            throw RecorderError.noPermission
+        }
         stop()
         let id = lock.withLock { session += 1; first = nil; return session }
         reopens = 0
@@ -93,6 +99,7 @@ final class Recorder: DictationAudio {
     @MainActor func openInput(session id: Int) throws {
         let (engine, notice) = makeEngine()
         fallbackNotice = notice
+        opening()
         do {
             try (startInput ?? begin)(engine, id)
         } catch {
@@ -100,6 +107,12 @@ final class Recorder: DictationAudio {
             fallbackNotice = Microphone.fallbackNotice(Microphone.inputs())
             do { try (startInput ?? begin)(AVAudioEngine(), id) } catch { stop(); throw RecorderError.noDevice }
         }
+    }
+
+    @MainActor private func opening() {
+        let call = onOpening
+        onOpening = nil
+        call?()
     }
 
     /// Replaces `begin` in the self-test, which fails it after a successful selection without opening a device.
@@ -110,7 +123,16 @@ final class Recorder: DictationAudio {
     /// #2). Nothing is captured here.
     func makeEngine() -> (engine: AVAudioEngine, notice: String?) {
         let engine = AVAudioEngine()
-        guard let uid = microphoneUID, !selectDevice(uid, engine) else { return (engine, nil) }
+        guard let uid = microphoneUID else {
+            // The default input is opened on its own too. Left to itself AVAudioEngine records through a private device
+            // joining it to the default output (speakers, AirPods): 250 to 800 ms to start instead of about 140, and it
+            // restarts that output under the start sound. Checks never touch the hardware.
+            if !TalkReadMain.invisibleChecks, let id = Microphone.defaultInputID() {
+                _ = try? engine.inputNode.auAudioUnit.setDeviceID(id)
+            }
+            return (engine, nil)
+        }
+        guard !selectDevice(uid, engine) else { return (engine, nil) }
         return (AVAudioEngine(), Microphone.fallbackNotice(Microphone.inputs()))
     }
 

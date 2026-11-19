@@ -30,6 +30,7 @@ import WebKit
         ok = checkFocusRule() && ok
         if Paths.dataRoot.path.hasPrefix("/private/tmp") {
             ok = await checkResult() && ok
+            ok = await checkSounds() && ok
             ok = await checkPillWindow() && ok
             ok = await checkMicFallback() && ok
             ok = await checkOwnership(fixture: URL(fileURLWithPath: dir)) && ok
@@ -430,6 +431,47 @@ import WebKit
         print("result: no field typed nothing, kept in history, clipboard untouched until Copy; Copy during a capture; paste last; "
               + "5 s / 8 s and hover; ✕; password field; held through a file transcription \(failures.isEmpty ? "ok" : "FAIL \(failures)")")
         return failures.isEmpty
+    }
+
+    /// The start sound as the microphone opens and the stop sound at the release, each once, never on the main thread
+    /// (alpha, 19 Nov: they had stopped being heard). Fake players: nothing reaches the speakers.
+    private final class HeardSound: ChimeSound {
+        let name: String, heard: (String) -> Void
+        var volume: Float = 1, currentTime: TimeInterval = 0
+        init(_ name: String, heard: @escaping (String) -> Void) { self.name = name; self.heard = heard }
+        func prepareToPlay() -> Bool { true }
+        func play() -> Bool { heard(Thread.isMainThread ? "main" : name); return true }
+    }
+
+    private final class Heard: @unchecked Sendable {        // written from the sounds' queue and the main thread
+        private let lock = NSLock()
+        private var list: [String] = []
+        func note(_ e: String) { lock.withLock { list.append(e) } }
+        var events: [String] { lock.withLock { list } }
+    }
+
+    private static func checkSounds() async -> Bool {
+        let heard = Heard()
+        let chimes = Chimes { name in HeardSound(name) { heard.note($0) } }
+        let audio = FakeAudio()
+        audio.log = { heard.note($0) }
+        let c = DictationController(audio: audio, asr: FakeASR(), insert: { _, _, _, _ in .inserted(confirmed: true) },
+                                    chimes: chimes)
+        c.holdSeconds = (confirmed: 0.05, done: 0.05, failed: 0.05, recheck: 0.05)
+        try? c.start(caller: DictationController.user)
+        try? await Task.sleep(for: .milliseconds(100))
+        chimes.flush()
+        let atStart = heard.events
+        try? c.stop(insert: true, caller: DictationController.user)
+        _ = await c.result()
+        chimes.flush()
+        let all = heard.events
+        try? await Task.sleep(for: .milliseconds(200))           // the pill (invisible here) hides itself
+        let ok = atStart == ["mic", DictationController.startSound] || atStart == [DictationController.startSound, "mic"]
+        let stopped = all.dropFirst(atStart.count) == [DictationController.stopSound]
+        print("sounds: start sound once with the mic \(ok ? "ok" : "FAIL") \(atStart), stop sound once at the release "
+              + "\(stopped ? "ok" : "FAIL"), never on the main thread \(all.contains("main") ? "FAIL" : "ok")")
+        return ok && stopped && !all.contains("main")
     }
 
     /// The 0.6.0 pill that never reached the screen (P-B): the panel was made once and ordered out and in again, and

@@ -108,11 +108,17 @@ enum DictationError: LocalizedError, Equatable {
     private var warming = false
     private let decode: @Sendable (URL) throws -> [Float]
     private var pill: DictationPill?
+    /// The start and stop sounds; silent in checks, which pass their own to see them asked for.
+    let chimes: Chimes
+    static let startSound = "Tink", stopSound = "Pop"
 
     init(audio: DictationAudio? = nil, asr: DictationASR? = nil, multilingual: DictationASR? = nil,
          historyWriter: PersistenceQueue = PersistenceQueue(), insert: Insert? = nil,
-         decode: (@Sendable (URL) throws -> [Float])? = nil) {
+         decode: (@Sendable (URL) throws -> [Float])? = nil, chimes: Chimes? = nil) {
         self.audio = audio ?? Recorder()
+        let silent: Chimes.Make = { _ in nil }
+        self.chimes = chimes ?? Chimes(make: TalkReadMain.invisibleChecks ? silent : Chimes.systemSound)
+        if chimes == nil, !TalkReadMain.invisibleChecks { self.chimes.prepare([Self.startSound, Self.stopSound]) }
         self.asr = asr ?? Transcriber()
         self.multilingual = multilingual ?? ParakeetV3Transcriber()
         self.historyWriter = historyWriter
@@ -179,6 +185,8 @@ enum DictationError: LocalizedError, Equatable {
         owner = caller
         generation += 1
         let gen = generation
+        pressedAt = ProcessInfo.processInfo.systemUptime
+        soundAt = nil
         watcher?.cancel()                                         // a new dictation ends the last one's watch
         offering = nil
         pillToken += 1                                            // the last result's hide no longer applies
@@ -213,6 +221,9 @@ enum DictationError: LocalizedError, Equatable {
 
     /// When the key was let go, for the log's "text N ms after release".
     private var releasedAt: TimeInterval?
+    /// When the key was pressed and the start sound began, for the log's "mic open N ms after the key".
+    private var pressedAt: TimeInterval = 0
+    private var soundAt: TimeInterval?
 
     func stop(insert: Bool, caller: String, force: Bool = false) throws {
         guard let current = owner else { return }
@@ -225,7 +236,7 @@ enum DictationError: LocalizedError, Equatable {
         releasedAt = ProcessInfo.processInfo.systemUptime
         micNotice = nil
         state = .transcribing
-        play("Pop")
+        play(Self.stopSound)
         // A recogniser that never answers must not hold dictation until a relaunch (9 Nov audit).
         let gen = generation
         Task { [weak self] in
@@ -376,7 +387,12 @@ enum DictationError: LocalizedError, Equatable {
         // task never starts audio (it would stop the newer utterance's input) and a stop that came first is honoured.
         guard gen == generation else { return nil }
         guard case .recording = state else { return released() }
-        play("Tink")                                              // the microphone starts now, after any drain
+        // The microphone starts now, after any drain; the Recorder plays the start sound once its engine exists.
+        if let recorder = audio as? Recorder {
+            recorder.onOpening = { [weak self] in self?.play(Self.startSound, gen: gen) }
+        } else {
+            play(Self.startSound, gen: gen)
+        }
         let mic = Microphone.resolve(microphoneUID, in: Microphone.inputs())   // decided per recording, never mid-recording
         micNotice = mic.notice
         (audio as? Recorder)?.microphoneUID = mic.device?.uid
@@ -397,6 +413,8 @@ enum DictationError: LocalizedError, Equatable {
         if let notice = audio.fallbackNotice { micNotice = notice }   // the chosen mic went away after it was resolved
         if case .recording = state {} else { audio.stop() }   // stopped while the microphone was starting
         let began = ProcessInfo.processInfo.systemUptime
+        let opened = "mic open \(Int((began - pressedAt) * 1000)) ms after the key, start sound "
+            + (soundAt.map { "\(Int(($0 - pressedAt) * 1000)) ms" } ?? "not played")
         releasedAt = nil
         let raw: Transcript
         do { raw = try await transcript.value } catch {
@@ -419,7 +437,7 @@ enum DictationError: LocalizedError, Equatable {
         // Re-checked inside the pasteboard transaction right before the paste: a cancelled utterance is never typed.
         let result = insertOnStop ? await insert(text, nil, true, { [weak self] in self?.generation == gen }) : .inserted(confirmed: false)
         guard gen == generation else { return nil }
-        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, \(result.landed ? "inserted" : "not inserted")")
+        Log.write("dictation: \(text.split(whereSeparator: \.isWhitespace).count) words into \(app ?? "?"), held \(String(format: "%.1f", (releasedAt ?? heard) - began)) s, text \(Int((heard - (releasedAt ?? heard)) * 1000)) ms after release, cleanup \(Int((cleaned - heard) * 1000)) ms, insert \(Int((ProcessInfo.processInfo.systemUptime - cleaned) * 1000)) ms, \(opened), \(result.landed ? "inserted" : "not inserted")")
         if result != .refusedSecure {
             remember(text, app: app, bundleID: bundleID)   // never keep what was said into a password field
         }
@@ -648,14 +666,15 @@ enum DictationError: LocalizedError, Equatable {
         pill?.show()
     }
 
-    /// `NSSound.play` waits on the audio server. With AirPods waking up or changing profile that held the main thread
-    /// for 1.5 to 5 s (freeze sample, 18 Nov): the mic opened late and the release landed first, so short dictations
-    /// came back empty ("Didn't catch that"). The chimes play on their own queue instead.
-    private static let chimes = DispatchQueue(label: "Talk & Read dictation sounds", qos: .userInitiated)
-
-    private func play(_ name: String) {
-        guard !TalkReadMain.invisibleChecks, !quiet, let sound = NSSound(named: name) else { return }
-        sound.volume = 0.25
-        Self.chimes.async { sound.play() }
+    /// Never waits: `NSSound.play` on the main thread waited on the audio server, 1.5 to 5 s with AirPods waking up
+    /// (freeze sample, 18 Nov), so the mic opened late and short dictations came back empty. `gen` notes when the start
+    /// sound began, for the log.
+    private func play(_ name: String, gen: Int? = nil) {
+        guard !quiet else { return }
+        chimes.play(name) { [weak self] playing in
+            let at = ProcessInfo.processInfo.systemUptime
+            guard playing, let gen else { return }
+            DispatchQueue.main.async { if self?.generation == gen { self?.soundAt = at } }
+        }
     }
 }

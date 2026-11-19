@@ -76,6 +76,15 @@ public enum Microphone {
 
     public static func deviceID(uid: String) -> AudioDeviceID? { devices().first { $0.device.uid == uid }?.id }
 
+    /// The system default input, read directly (no walk over every device).
+    public static func defaultInputID() -> AudioDeviceID? {
+        var id: AudioDeviceID = 0
+        var a = address(kAudioHardwarePropertyDefaultInputDevice)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &id) == noErr, id != 0 else { return nil }
+        return id
+    }
+
     /// Calls `onChange` (on the main queue) when a device is plugged in or removed, or the default input changes.
     /// ponytail: listeners live for the process; add removal if anything but the app-wide list ever observes.
     public static func observe(_ onChange: @escaping @Sendable () -> Void) {
@@ -99,10 +108,7 @@ public enum Microphone {
         guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
         var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
         guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &ids) == noErr else { return [] }
-        var current: AudioDeviceID = 0
-        var d = address(kAudioHardwarePropertyDefaultInputDevice)
-        var currentSize = UInt32(MemoryLayout<AudioDeviceID>.size)
-        _ = AudioObjectGetPropertyData(system, &d, 0, nil, &currentSize, &current)
+        let current = defaultInputID() ?? 0
         return ids.compactMap { id in
             var streams = address(kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeInput)
             var streamsSize: UInt32 = 0
