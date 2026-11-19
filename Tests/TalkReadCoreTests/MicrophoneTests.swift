@@ -77,7 +77,7 @@ final class MicrophoneTests: XCTestCase {
     }
 
     func testBluetoothMicsGetLongerForTheirFirstBuffer() {
-        XCTAssertEqual(Microphone.firstBufferLimit(bluetooth: false), 1)
+        XCTAssertEqual(Microphone.firstBufferLimit(bluetooth: false), 2)
         XCTAssertGreaterThanOrEqual(Microphone.firstBufferLimit(bluetooth: true), 3, "the call-profile switch takes a second or two")
         XCTAssertEqual(Microphone.effective(nil, in: [mac, airPods]), airPods)
         XCTAssertEqual(Microphone.effective("BuiltInMic", in: [mac, airPods]), mac)

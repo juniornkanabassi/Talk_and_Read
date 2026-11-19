@@ -54,8 +54,9 @@ public enum Microphone {
         return using.map { "Automatic (\($0.name))" } ?? "Automatic"
     }
 
-    /// How long to wait for the first audio buffer: a Bluetooth mic first switches the headset to its call profile.
-    public static func firstBufferLimit(bluetooth: Bool) -> Double { bluetooth ? 4 : 1 }
+    /// How long to wait for the first audio buffer: a Bluetooth mic first switches the headset to its call profile, and a
+    /// wired one can take over a second to settle (it missed 1 s on 19 Nov).
+    public static func firstBufferLimit(bluetooth: Bool) -> Double { bluetooth ? 4 : 2 }
 
     /// The device a recording really uses: the chosen one, else the system default.
     public static func effective(_ uid: String?, in devices: [InputDevice]) -> InputDevice? {

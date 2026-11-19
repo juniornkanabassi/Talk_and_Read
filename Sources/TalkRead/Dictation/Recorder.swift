@@ -76,6 +76,15 @@ final class Recorder: DictationAudio {
             opening(false)                                      // the pill says why
             throw RecorderError.noPermission
         }
+        do { try await attempt() } catch RecorderError.noAudio {
+            // The mic kept changing or stayed silent while it woke (19 Nov, ZOOM mic): open it once more from scratch.
+            Log.write("dictation: no audio at first, opening the input again")
+            try await attempt()
+        }
+    }
+
+    /// One opening of the input, returning once its first buffer arrives.
+    @MainActor private func attempt() async throws {
         stop()
         let id = lock.withLock { session += 1; first = nil; return session }
         reopens = 0
@@ -265,6 +274,17 @@ final class Recorder: DictationAudio {
             lost(.noAudio, session: id)
             return
         }
+        // A device still settling changed again straight after each instant reopen (three in a second, 19 Nov): let it
+        // settle first. Unless the recording stopped or moved on meanwhile.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.engine == nil, self.lock.withLock({ self.session == id }) else { return }
+                self.reopen(session: id)
+            }
+        }
+    }
+
+    @MainActor private func reopen(session id: Int) {
         // Not `openInput`: its failure path stops the recording, which would throw away what was already said.
         let (fresh, notice) = makeEngine()
         let open = startInput ?? begin
