@@ -13,6 +13,9 @@ final class Hotkeys {
     /// from here glyph watches its reveal key here. `onReset` when the hold is forgotten (paused, reloaded).
     var onKey: ((CGEventType, UInt16, UInt64, Double, Settings) -> Void)?
     var onReset: (() -> Void)?
+    /// The dictation hold key went down alone (with the event's time), on the main thread: dictation gets its microphone
+    /// ready during the hold delay.
+    var onHoldDown: ((Double) -> Void)?
     /// The tap exists and is enabled (for the permissions UI). Main thread.
     private(set) var isRunning = false
     /// No actions fire and nothing is swallowed while true (the settings shortcut recorder is listening). Main thread.
@@ -174,6 +177,7 @@ final class Hotkeys {
         guard let event = Self.keyEvent(type, keyCode: keyCode, flags: flags, settings: settings) else { return }
         emit(state.handle(event, at: time))
         if event == .holdKeyDown {
+            onHoldDown?(time)
             DispatchQueue.main.asyncAfter(deadline: .now() + HotkeyState.holdDelay) { [weak self] in
                 guard let self else { return }
                 emit(state.tick(at: ProcessInfo.processInfo.systemUptime))

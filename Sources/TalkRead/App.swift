@@ -270,6 +270,9 @@ enum TalkReadMain {
             let glyph = ReadHereGlyph.shared
             keys.onKey = { glyph.key($0, keyCode: $1, flags: $2, at: $3, settings: $4) }
             keys.onReset = { glyph.reset() }
+            // Not during a read: making an engine briefly joins the mic to the output the voice is playing on, and ⌥D ⌥S
+            // ⌥W ⌥E pressed with right Option would do it each time.
+            keys.onHoldDown = { [weak self] in self?.model.dictation.primeHold(at: $0, makeEngine: self?.reading == false) }
             keys.paused = model.hotkeysPaused
             keys.reading = reading
             keys.recording = recording

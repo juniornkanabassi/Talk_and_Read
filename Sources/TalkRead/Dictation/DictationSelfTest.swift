@@ -33,6 +33,7 @@ import WebKit
             ok = await checkSounds() && ok
             ok = await checkPillWindow() && ok
             ok = await checkMicFallback() && ok
+            ok = await checkSpareEngine() && ok
             ok = await checkOwnership(fixture: URL(fileURLWithPath: dir)) && ok
             ok = await checkDrain(fixture: URL(fileURLWithPath: dir)) && ok
             ok = await checkWarmUp() && ok
@@ -858,6 +859,52 @@ import WebKit
               + "never twice \(once ? "ok" : "FAIL"), not for the default \(defaultOnce ? "ok" : "FAIL"); "
               + "pill shows \"\(c.micNotice ?? audio.fallbackNotice ?? "")\" while recording, saved choice kept \(shown ? "ok" : "FAIL")")
         return opened && lateOK && shown
+    }
+
+    /// 19 Nov: the hold key's press makes the engine during the 150 ms hold; the start then only starts it. Injected
+    /// starts: no device is opened, nothing is captured.
+    private static func checkSpareEngine() async -> Bool {
+        var failures: [String] = []
+        func expect(_ name: String, _ condition: Bool) { if !condition { failures.append(name) } }
+        let r = Recorder()
+        var used: [ObjectIdentifier] = [], started = 0
+        r.startInput = { engine, _ in used.append(ObjectIdentifier(engine)) }
+        r.onStarted = { started += 1 }
+        r.prebuild(uid: nil)
+        let spare = r.spareEngine.map(ObjectIdentifier.init)
+        try? r.openInput(session: 1)
+        expect("made at the press and used by the start", spare != nil && used == [spare!] && r.spareEngine == nil)
+        expect("pill told once the input started", started == 1)
+        r.stop()
+
+        used = []
+        r.prebuild(uid: nil)
+        let other = r.spareEngine.map(ObjectIdentifier.init)
+        r.microphoneUID = "talkread-selftest-other"
+        r.selectDevice = { _, _ in true }
+        try? r.openInput(session: 2)
+        expect("not used for another mic", used.count == 1 && used.first != other && r.spareEngine == nil)
+        r.stop()
+
+        used = []
+        r.microphoneUID = nil
+        r.prebuild(uid: nil)
+        let stale = r.spareEngine.map(ObjectIdentifier.init)
+        r.startInput = { engine, _ in
+            used.append(ObjectIdentifier(engine))
+            if used.count == 1 { throw RecorderError.noDevice }
+        }
+        let reopened = (try? r.openInput(session: 3)) != nil
+        expect("a spare that will not start is replaced by a fresh engine", reopened && used.count == 2 && used[0] == stale
+               && used[1] != stale && r.fallbackNotice == nil)
+        r.stop()
+
+        r.prebuild(uid: nil)
+        try? await Task.sleep(for: .seconds(Recorder.spareLife + 0.2))
+        expect("unused, dropped after a second", r.spareEngine == nil)
+        print("spare engine: \(failures.isEmpty ? "ok" : "FAIL \(failures)") (made during the hold, used once, not for another mic, "
+              + "replaced when it will not start, dropped unused)")
+        return failures.isEmpty
     }
 
     private static func checkOwnership(fixture dir: URL) async -> Bool {
