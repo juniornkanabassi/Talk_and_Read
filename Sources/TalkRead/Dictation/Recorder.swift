@@ -70,6 +70,10 @@ final class Recorder: DictationAudio {
     private var configObserver: NSObjectProtocol?
     /// Reopens after a configuration change in this recording; capped so a device that keeps changing cannot loop.
     private var reopens = 0
+    /// In-place restarts in this recording (see `inputChanged`), capped like `reopens` but higher, as each costs ~10 ms.
+    private var restarts = 0
+    /// The format the running engine's tap was installed with.
+    private var tapFormat: AVAudioFormat?
 
     @MainActor func start() async throws {
         guard !TalkReadMain.invisibleChecks, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
@@ -88,6 +92,7 @@ final class Recorder: DictationAudio {
         stop()
         let id = lock.withLock { session += 1; first = nil; return session }
         reopens = 0
+        restarts = 0
         try openInput(session: id)
         let using = Microphone.effective(fallbackNotice == nil ? microphoneUID : nil, in: Microphone.inputs())
         DispatchQueue.main.asyncAfter(deadline: .now() + Microphone.firstBufferLimit(bluetooth: using?.isBluetooth ?? false)) { [weak self] in
@@ -236,6 +241,7 @@ final class Recorder: DictationAudio {
             self.finishWait(.success(()), session: id)
         }
         self.engine = engine
+        tapFormat = format
         // AVFAudio raises (an Objective-C exception Swift cannot catch) when the format changes between reading it and
         // installing the tap, which is exactly what a headset switching profiles does.
         var failure: Error?
@@ -267,6 +273,19 @@ final class Recorder: DictationAudio {
     /// far is kept, and the wait for the first buffer carries on.
     @MainActor private func inputChanged(_ engine: AVAudioEngine, session id: Int) {
         guard self.engine === engine, lock.withLock({ session == id }) else { return }
+        // Usually only the output side moved (the speakers waking for the start sound, after a read or a long idle) and
+        // the mic is untouched: restart this engine as it is. Rebuilding it re-woke the output and changed it again,
+        // three times running, and once held the first audio back 3.3 s (19 Nov).
+        if restarts < 10, engine.inputNode.outputFormat(forBus: 0) == tapFormat,
+           engine.inputNode.auAudioUnit.deviceID == Self.device(for: microphoneUID) {
+            var failure: Error?
+            let raised = TRCatchException { do { try engine.start() } catch { failure = error } }
+            if raised == nil, failure == nil, engine.isRunning {
+                restarts += 1
+                Log.write("dictation: input changed, restarted in place")
+                return
+            }
+        }
         detach(engine)
         reopens += 1
         guard reopens <= 3 else {
