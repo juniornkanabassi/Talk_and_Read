@@ -32,6 +32,7 @@ Each check is listed with its last result in the review workflow rollout (1 Nov 
 | `zsh Tools/check-release.sh <app>` | every checklist line headless | NOT RUN |
 | `Tools/update-e2e.sh` | updater discovery, bad signature, downgrade, install, and the beta channel (off by default, on, `--promote`) | NOT RUN |
 | `zsh Tools/test-appcast.sh` | the appcast edits behind `--beta`, `--promote` and `--withdraw`, on fixtures | not in the 1 Nov table; PASS on `beta-channel` |
+| `zsh Tools/test-promote.sh` | `release.sh --promote` on a throwaway website, gh stubbed: a white-icon beta is promoted (dry and real), a blue or orange one is refused before the GitHub release or the appcast changes | PASS on `merge-2026-11-27` |
 
 ## Skip
 

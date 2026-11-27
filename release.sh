@@ -34,7 +34,8 @@
 #   item and the app's version and build against it, removes the item's channel tag (the enclosure, signature and length
 #   stay as they are), marks the GitHub release a full release, then replaces the website's appcast.xml (refused if it
 #   changed meanwhile) and prints the lib/apps.json release object. Refused if a full release with a higher build is
-#   already in the feed (Sparkle would never offer this one): publish a new build instead.
+#   already in the feed (Sparkle would never offer this one), or if the zipped app carries the blue beta (or orange
+#   alpha) channel icon: publish a new build instead. Both are checked before anything is written.
 # --withdraw <version>: remove that item from the appcast so the feed stops offering it. Sparkle cannot roll anyone
 #   back: copies that already installed it keep it until a newer build is published. A comment, <!-- withdrawn build N -->,
 #   stays in the feed so no later release (or promote) can reuse build N or a lower one.
@@ -64,7 +65,7 @@ while (( $# )); do case $1 in
   --zip) ZIP=${2:-}; shift 2;;
   --dmg) DMG=${2:-}; shift 2;;
   --out) OUT=${2:-}; shift 2;;
-  -h|--help) sed -n 2,47p "$0"; exit 0;;
+  -h|--help) sed -n 2,48p "$0"; exit 0;;
   *) die "unknown argument $1 (see --help)";; esac; done
 [[ -n $WEBSITE && -f $WEBSITE/lib/apps.json ]] || die "--website must be the website checkout (no lib/apps.json in '$WEBSITE')"
 if [[ -n $PROMOTE$WITHDRAW ]]; then
@@ -155,6 +156,11 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
     KEY=$(plist SUPublicEDKey)
     verify_sig "$KEY" "$SIG" "$ZIP" || die "the zip's signature in the appcast does not match the app's SUPublicEDKey"
     print "Zip verified: $LENGTH bytes, signature accepted by the app's own SUPublicEDKey"
+    # Before any write: a beta built with channel icons carries the blue (or orange) icon, which a full release must not ship.
+    for c in beta alpha; do
+      ! /usr/bin/cmp -s "$APP/Contents/Resources/AppIcon.icns" "$ROOT/Design/Icon/Channels/$c.icns" \
+        || die "v$VERSION carries the $c channel icon; a full release needs the white icon: publish a new build instead of promoting this one"
+    done
     ARCHS=$(/usr/bin/lipo -archs "$APP/Contents/MacOS/TalkRead") || die "could not read the app's architectures"
     ARCH=$ARCHS; [[ $ARCH == "x86_64 arm64" || $ARCH == "arm64 x86_64" ]] && ARCH=universal
     if /usr/bin/xcrun stapler validate -q "$APP" 2>/dev/null; then SIGNING=notarised; else SIGNING=not-notarised; fi
@@ -181,7 +187,6 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
   fi
   print "Wrote $APPCAST"
   if [[ -n $PROMOTE ]]; then
-    die "A stable release needs a new white-icon build; rebuild instead of promoting the unchanged beta archive."
     print "\nRelease object for lib/apps.json (the website session commits it with $APPCAST):"
     release_object
   else
