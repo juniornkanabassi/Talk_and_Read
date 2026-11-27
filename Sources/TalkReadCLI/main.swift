@@ -150,30 +150,37 @@ let version = "1.4.0"
 struct About {
     let title: String
     var readOnly = false, destructive = false, idempotent = false, openWorld = false
+    var note: String? = nil       // added to the description in `manifest` (the modern MCP list), never to `mcp-manifest`
     static func read(_ title: String) -> About { About(title: title, readOnly: true, idempotent: true) }
+    /// Starts a read or a transcription, which may first download a missing model.
+    static func speech(_ title: String, destructive: Bool = false) -> About {
+        About(title: title, destructive: destructive, openWorld: true, note: "May download a missing speech model first.")
+    }
 }
 let about: [String: About] = [
     "status": .read("Status"), "voices": .read("List voices"), "dictation-last": .read("Last dictation"),
     "history": .read("History"), "library": .read("Library"), "settings-get": .read("Read settings"),
     "vocabulary": .read("Vocabulary"), "pronunciations": .read("Pronunciations"),
-    "speak": About(title: "Read text aloud", openWorld: true), "read-selection": About(title: "Read the selection", openWorld: true),
-    "read-here": About(title: "Read from here", openWorld: true), "read-file": About(title: "Read a file aloud", openWorld: true),
+    "speak": .speech("Read text aloud"), "read-selection": .speech("Read the selection"),
+    "read-here": .speech("Read from here"), "read-file": .speech("Read a file aloud"),
     "pause": About(title: "Pause reading", idempotent: true), "resume": About(title: "Resume reading", idempotent: true),
     "stop": About(title: "Stop reading", idempotent: true), "skip": About(title: "Skip sentences"),
     "speed": About(title: "Set the reading speed", destructive: true, idempotent: true), "voice": About(title: "Choose the voice", destructive: true, idempotent: true),
     "mic": About(title: "List or choose the microphone", destructive: true, idempotent: true),
-    "dictate-start": About(title: "Start dictation", openWorld: true),
-    "dictate-stop": About(title: "Stop dictation and insert", destructive: true, openWorld: true),
+    "dictate-start": .speech("Start dictation", destructive: true),
+    "dictate-stop": .speech("Stop dictation and insert", destructive: true),
     "dictate-cancel": About(title: "Cancel dictation", destructive: true, idempotent: true),
     "insert-again": About(title: "Insert a dictation again", destructive: true),
     "history-delete": About(title: "Delete a History entry", destructive: true, idempotent: true),
-    "read-again": About(title: "Read a History entry again", openWorld: true),
-    "dictate-file": About(title: "Transcribe an audio file", openWorld: true),
-    "open": About(title: "Open a document", openWorld: true), "open-url": About(title: "Open a web page", openWorld: true),
-    "read-pasted": About(title: "Read pasted text", openWorld: true),
-    "library-open": About(title: "Open a Library document", destructive: true, openWorld: true),
+    "read-again": .speech("Read a History entry again"),
+    "dictate-file": .speech("Transcribe an audio file"),
+    "open": .speech("Open a document"), "open-url": About(title: "Open a web page", openWorld: true),
+    "read-pasted": .speech("Read pasted text"),
+    "library-open": About(title: "Open a Library document", destructive: true, openWorld: true,
+                          note: "Reading from the start or a word number replaces the saved position. May download a missing speech model first."),
     "library-remove": About(title: "Remove from the Library", destructive: true, idempotent: true),
-    "settings-set": About(title: "Change a setting", destructive: true, idempotent: true, openWorld: true),
+    "settings-set": About(title: "Change a setting", destructive: true, idempotent: true, openWorld: true,
+                          note: "Turning on automaticUpdateChecks or betaUpdates starts update checks over the network."),
     "shortcuts-reset": About(title: "Reset shortcuts", destructive: true, idempotent: true),
     "vocabulary-set": About(title: "Add or change a vocabulary row", destructive: true, idempotent: true),
     "vocabulary-remove": About(title: "Remove a vocabulary row", destructive: true, idempotent: true),
@@ -283,8 +290,7 @@ func help(_ command: Command? = nil) {
     guard let command else {
         print("talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.")
         for c in commands { print("  \(c.name.padding(toLength: 21, withPad: " ", startingAt: 0)) \(c.summary)") }
-        print("Global options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help  --version")
-        print("Catalogue: `talkread mcp-manifest` prints the MCP tool list (a JSON array); `talkread manifest` prints {name, version, tools} with titles and hints.")
+        print("Global options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help")
         print("Exit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.")
         print("Run `talkread <command> --help` for one command with an example.")
         return
@@ -332,7 +338,10 @@ func printSorted(_ object: Any) {
 func manifestObject() -> [String: Any] {
     let tools = zip(commands, manifestTools()).map { command, tool -> [String: Any] in
         let a = about[command.name]!
-        return tool.merging(["title": a.title, "annotations": ["readOnlyHint": a.readOnly, "destructiveHint": a.destructive,
+        // Safer hints get their reason in the text: force takes over another caller's read or dictation.
+        let notes = [a.note, command.forceable ? "With force: true it takes over from another caller: their read stops, or their dictation is dropped without being typed." : nil]
+        let description = ([command.summary] + notes.compactMap { $0 }).joined(separator: " ")
+        return tool.merging(["description": description, "title": a.title, "annotations": ["readOnlyHint": a.readOnly, "destructiveHint": a.destructive,
                                                                  "idempotentHint": a.idempotent, "openWorldHint": a.openWorld]]) { $1 }
     }
     return ["name": "talkread", "version": version, "tools": tools]
@@ -387,13 +396,27 @@ while index < argv.count {
     }
 }
 
-if wantVersion { print("talkread \(version)"); exit(0) }
+// New in 1.4.0; root --help stays as it was, so these are documented by `talkread manifest --help`.
+func printEnvelope(_ data: Any) { printSorted(["ok": true, "data": data]) }
+if wantVersion && !wantHelp {
+    if json { printEnvelope(["name": "talkread", "version": version]) } else { print("talkread \(version)") }
+    exit(0)
+}
 guard let first = positionals.first else {
     if wantHelp || argv.isEmpty { help(); exit(0) }
     usage("Missing command.", nil)
 }
 if first == "mcp-manifest" { printSorted(manifestTools()); exit(0) }
-if first == "manifest" { printSorted(manifestObject()); exit(0) }
+if first == "manifest" {
+    if wantHelp {
+        print("talkread manifest [--json]")
+        print("Print {name, version, tools}: the tools of `talkread mcp-manifest`, in the same order, each with a title and the four MCP hints (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). Offline; never contacts the app.")
+        print("  --json: wrap it as {\"ok\":true,\"data\":{…}}.")
+        print("Also: `talkread --version` prints `talkread <version>` (with --json, {\"ok\":true,\"data\":{\"name\",\"version\"}}).")
+        print("Example: talkread manifest --json")
+    } else if json { printEnvelope(manifestObject()) } else { printSorted(manifestObject()) }
+    exit(0)
+}
 guard let command = commands.first(where: { $0.name == first }) else { usage("Unknown command \(first).", nil) }
 if wantHelp { help(command); exit(0) }
 if force && !command.forceable { usage("\(command.name) does not take --force.", command) }

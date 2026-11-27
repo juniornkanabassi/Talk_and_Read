@@ -96,8 +96,7 @@
     "compare": "exit",
     "contains": [
      "Exit codes",
-     "mcp-manifest",
-     "--version"
+     "Global options"
     ]
    },
    {
@@ -141,6 +140,52 @@
     "exit": 0,
     "offline": true,
     "new": true
+   },
+   {
+    "name": "manifest-help",
+    "argv": [
+     "manifest",
+     "--help"
+    ],
+    "exit": 0,
+    "offline": true,
+    "new": true,
+    "contains": [
+     "talkread --version",
+     "Example"
+    ]
+   },
+   {
+    "name": "manifest-json",
+    "argv": [
+     "manifest",
+     "--json"
+    ],
+    "exit": 0,
+    "offline": true,
+    "new": true,
+    "json": true,
+    "expect": {
+     "ok": true
+    }
+   },
+   {
+    "name": "version-json",
+    "argv": [
+     "--version",
+     "--json"
+    ],
+    "exit": 0,
+    "offline": true,
+    "new": true,
+    "json": true,
+    "expect": {
+     "ok": true,
+     "data": {
+      "name": "talkread",
+      "version": "1.4.0"
+     }
+    }
    },
    {
     "name": "mcp-manifest",

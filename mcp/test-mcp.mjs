@@ -142,6 +142,61 @@ try {
 
   a.child.kill(); b.child.kill();
 
+  // The legacy path is byte-exact with 1.3.0 (9417451) on odd input: these replies were recorded from that adapter.
+  const oddIn = [
+    "{not json",
+    "null",
+    "[]",
+    "42",
+    "\"x\"",
+    "{}",
+    "{\"jsonrpc\":\"2.0\"}",
+    "{\"jsonrpc\":\"1.0\",\"id\":5,\"method\":\"ping\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":6}",
+    "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":7}",
+    "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+    "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"name\":\"status\"}}",
+    "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":{\"a\":1},\"method\":\"ping\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":[1],\"method\":\"ping\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":true,\"method\":\"ping\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":1.5,\"method\":\"bogus/x\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":\"s\",\"method\":\"initialize\",\"params\":null}",
+    "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\"}",
+    "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":[1]}",
+    "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/call\",\"params\":{\"name\":\"status\",\"arguments\":[1]}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"tools/call\",\"params\":{\"name\":\"status\",\"arguments\":{\"nope\":1}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":15,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":16,\"method\":\"ping\",\"params\":{\"_meta\":{}}}",
+  ];
+  const oddOut = [
+    "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":6,\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":{\"a\":1},\"result\":{}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":[1],\"result\":{}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":null,\"result\":{}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":true,\"result\":{}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":1.5,\"error\":{\"code\":-32601,\"message\":\"Method not found: bogus/x\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":\"s\",\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"talkread\",\"version\":\"0.1.0\"}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"talkread\",\"version\":\"0.1.0\"}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":10,\"error\":{\"code\":-32602,\"message\":\"Invalid tool arguments\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":11,\"error\":{\"code\":-32602,\"message\":\"Invalid tool arguments\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":13,\"error\":{\"code\":-32602,\"message\":\"Invalid tool arguments\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":14,\"error\":{\"code\":-32602,\"message\":\"Unknown argument 'nope' for status\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":15,\"error\":{\"code\":-32602,\"message\":\"Unknown tool: nope\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":16,\"result\":{}}",
+  ];
+  const odd = spawn(process.execPath, [adapter], { env: { ...process.env, TALKREAD_CLI: fake }, stdio: ['pipe', 'pipe', 'ignore'] });
+  let oddText = '';
+  odd.stdout.setEncoding('utf8').on('data', chunk => { oddText += chunk; });
+  odd.stdin.end(oddIn.join('\n') + '\n');
+  await new Promise(resolve => odd.on('close', resolve));
+  assert.deepEqual(oddText.split('\n').filter(Boolean).sort(), [...oddOut].sort());
+
   // The adapter refuses to start when the CLI cannot give a tool list.
   const dead = spawn(process.execPath, [adapter], { env: { ...process.env, TALKREAD_CLI: join(dir, 'missing') }, stdio: 'ignore' });
   assert.equal(await new Promise(resolve => dead.on('close', resolve)), 1);

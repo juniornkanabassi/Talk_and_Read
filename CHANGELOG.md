@@ -6,12 +6,12 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 
 ## [1.4.0] - 2026-11-27
 
-α. Additive only: every existing command, flag, exit code, JSON field and MCP reply is unchanged.
+α. Additive: every existing command, flag, exit code, JSON field and `initialize`-era MCP reply is unchanged. The one behaviour change is listed under Changed.
 
 ### Added
 
-- MCP: the 2026-07-28 revision beside `initialize`, served per request. `server/discover` lists the revision, the tools capability and short instructions. `tools/list` adds a title, the four behaviour hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) and an `outputSchema` to each of the 40 tools. `tools/call` adds `structuredContent` (the CLI's JSON reply) beside the same text. Modern results carry `resultType` and `serverInfo` with the app version, and discovery and tool lists are marked `ttlMs: 0`, `cacheScope: private`. Callers who keep using `initialize` see no change.
-- MCP: on the 2026-07-28 path, an unknown argument, a wrong type, a value outside the allowed list or a missing required argument returns `isError: true` naming the problem, and nothing reaches the app. The legacy path keeps its -32602 for unknown arguments.
+- MCP: the 2026-07-28 revision beside `initialize`, served per request. `server/discover` lists the revision, the tools capability and short instructions. `tools/list` adds a title, the four behaviour hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) and an `outputSchema` to each of the 40 tools, and the description says why a hint takes the safer value (a possible model download, `force` taking over another caller, a replaced reading position, update checks a setting turns on). `tools/call` adds `structuredContent` (the CLI's JSON reply) beside the same text. Modern results carry `resultType` and `serverInfo` with the app version, and discovery and tool lists are marked `ttlMs: 0`, `cacheScope: private`. Callers who keep using `initialize` see no change.
+- MCP: a request is on the 2026-07-28 path when it is `server/discover` or its `_meta` carries either namespaced key; both `protocolVersion` and `clientCapabilities` are then required (-32602 otherwise, -32022 for another revision). `arguments` may be left out (`{}`), but null, an array or a scalar is -32602. On that path, an unknown argument, a wrong type, a value outside the allowed list or a missing required argument returns `isError: true` naming the problem, and nothing reaches the app. The legacy path keeps its -32602 for unknown arguments.
 - CLI: `talkread --version` prints `talkread 1.4.0`, offline.
 - CLI: `talkread manifest` prints `{name, version, tools}`: the `mcp-manifest` tools in the same order with each tool's title and hints. `mcp-manifest` itself is unchanged.
 - `Tools/agent-conformance.sh` runs the shared JuniorOS conformance harness on the real CLI and adapter against a fake control socket, compared with a baseline captured from 9417451.
@@ -19,4 +19,5 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 ### Changed
 
 - MCP: `initialize` offering 2025-11-25 is now answered with 2025-11-25 (it was 2025-06-18). Every other offer still gets 2025-06-18.
+- MCP: a request whose `_meta` carries only `io.modelcontextprotocol/clientCapabilities` was served as a legacy request (and a tool call ran); it is now refused with -32602 until it also names the protocol version.
 - MCP: when no app Info.plist sits beside the adapter, `serverInfo.version` comes from `talkread manifest` instead of the fixed 0.1.0.

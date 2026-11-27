@@ -200,6 +200,27 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(r.code, 0, r.err)
         XCTAssertEqual(r.out, "talkread \(version)\n")
         XCTAssertEqual(try cli(["status", "--version"]).out, r.out)   // offline: never contacts the app
+        let enveloped = try cli(["--version", "--json"])
+        XCTAssertEqual(enveloped.code, 0)
+        XCTAssertEqual(enveloped.json["ok"] as? Bool, true)
+        XCTAssertEqual((enveloped.json["data"] as? [String: Any])?["version"] as? String, version)
+        XCTAssertEqual(enveloped.out.split(separator: "\n").count, 1)
+    }
+
+    /// Root help is byte-identical to 1.3.0: the new commands are documented by `talkread manifest --help` instead.
+    func testRootHelpUnchangedAndManifestHelp() throws {
+        let root = try cli(["--help"])
+        XCTAssertEqual(root.code, 0)
+        XCTAssertFalse(root.out.contains("--version"))
+        XCTAssertFalse(root.out.contains("talkread manifest"))
+        XCTAssertTrue(root.out.contains("Global options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help\n"))
+        XCTAssertEqual(try cli(["status", "--help", "--version"]).out, try cli(["status", "--help"]).out)   // help wins
+        let help = try cli(["manifest", "--help"])
+        XCTAssertEqual(help.code, 0)
+        XCTAssertTrue(help.out.contains("talkread --version") && help.out.contains("Example: talkread manifest"), help.out)
+        let enveloped = try cli(["manifest", "--json"])
+        XCTAssertEqual(enveloped.json["ok"] as? Bool, true)
+        XCTAssertEqual(((enveloped.json["data"] as? [String: Any])?["tools"] as? [Any])?.count, 40)
     }
 
     func testManifestObjectAddsTitlesAndHints() throws {
@@ -223,7 +244,14 @@ final class CLITests: XCTestCase {
                                 "library_open", "dictate_start", "dictate_stop", "dictate_file", "settings_set", "models", "update_check"]
             XCTAssertEqual(hints["openWorldHint"], network.contains(name), name)
             if ["speed", "voice", "mic", "settings_set", "library_open", "vocabulary_set", "pronunciation_set", "dictate_cancel",
-                "dictate_stop", "insert_again"].contains(name) { XCTAssertEqual(hints["destructiveHint"], true, name) }
+                "dictate_start", "dictate_stop", "insert_again"].contains(name) { XCTAssertEqual(hints["destructiveHint"], true, name) }
+            // The modern description keeps the legacy one and adds why a hint is the safer value.
+            let text = tool["description"] as? String ?? "", legacyText = old["description"] as? String ?? "?"
+            XCTAssertTrue(text.hasPrefix(legacyText), name)
+            if network.contains(name) && !["open_url", "models", "update_check"].contains(name) { XCTAssertTrue(text.count > legacyText.count, name) }
+            if (old["inputSchema"] as? [String: Any])?["properties"].flatMap({ $0 as? [String: Any] })?["force"] != nil {
+                XCTAssertTrue(text.contains("force: true"), name)
+            }
             // Every removal that needs --yes is marked destructive.
             if (old["inputSchema"] as? [String: Any])?["required"].flatMap({ $0 as? [String] })?.contains("yes") == true {
                 XCTAssertEqual(hints["destructiveHint"], true, name)
