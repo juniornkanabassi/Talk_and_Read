@@ -4,6 +4,25 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-27
+
+α. Merges the installed Alpha's dictation work (branch `airpods-mic`, 409f60f) and the release-channel icons (branch `channel-icons`) into the 1.4.0 agent interface. Every 1.4.0 CLI and MCP contract is kept.
+
+### Added
+
+- Dictation: an Automatic microphone choice (`talkread mic auto`, and in the menu and Settings): the system default, except this Mac's own microphone while Bluetooth headphones such as AirPods are the input.
+- App icons by release channel: orange for alpha, light blue for beta, white for stable (`RELEASE_CHANNEL`, or the existing `TALKREAD_ALPHA`/`TALKREAD_BETA` build flags).
+- `build.sh`: `TALKREAD_ALPHA=1` builds a side-by-side Talk & Read Alpha with its own bundle id and data folder, updates off.
+
+### Changed
+
+- Dictation works with AirPods: the start and stop sounds play off the main thread through players kept for the app's life, and the input reopens on a route change.
+- Dictation starts faster: the microphone opens on its own (about 140 ms instead of 250 to 800), the next engine is made between dictations so Control+` starts as fast as the hold key, and the start sound plays as the input goes live, every time.
+- Dictation no longer reports "no audio" when the microphone settles slowly: Bluetooth-aware wait for the first audio, a 0.3 s settle before a reopen, and one more attempt; when only the output moved, the running mic restarts in place.
+- No copy of each recording is kept in memory; stopping a read also stops the system voice.
+- CLI and MCP: the `mic` description now names `auto` (legacy `tools/list` and `mic --help` change by that one sentence).
+- `build.sh` refuses an icon channel that conflicts with `TALKREAD_ALPHA` or `TALKREAD_BETA`; `release.sh --promote` refuses to promote an unchanged beta archive, since a stable release needs a white-icon build.
+
 ## [1.4.0] - 2026-11-27
 
 α. Additive: every existing command, flag, exit code, JSON field and `initialize`-era MCP reply is unchanged. The one behaviour change is listed under Changed.
