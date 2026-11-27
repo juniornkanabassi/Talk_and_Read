@@ -259,6 +259,32 @@ final class CLITests: XCTestCase {
         }
     }
 
+    /// Review fix 3: each force note says what that handler does. Reads and dictation have separate owners
+    /// (AppModel.checkOwner, DictationController.start/stop/cancel), so a read's note never claims to drop dictation.
+    func testForceNotesMatchEachHandler() throws {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try cli(["manifest"]).out.utf8)) as? [String: Any])
+        let text = Dictionary(uniqueKeysWithValues: try XCTUnwrap(object["tools"] as? [[String: Any]]).map {
+            ($0["name"] as? String ?? "?", $0["description"] as? String ?? "")
+        })
+        for name in ["speak", "read_selection", "read_here", "read_file", "read_again", "read_pasted", "library_open", "open", "open_url"] {
+            XCTAssertTrue(text[name]!.contains("read stops and this one starts"), name)
+        }
+        for name in ["pause", "resume", "skip", "speed", "voice"] {   // claim(): the read becomes theirs, nothing stops
+            XCTAssertTrue(text[name]!.contains("takes over another caller's current read (the read becomes yours)"), name)
+            XCTAssertFalse(text[name]!.contains("stops"), name)
+        }
+        XCTAssertTrue(text["stop"]!.contains("it stops another caller's read"))
+        for (name, effect) in [("dictate_start", "another caller's dictation is dropped"), ("dictate_stop", "types their text where the cursor is"),
+                               ("dictate_cancel", "cancels another caller's dictation"), ("insert_again", "their dictation carries on"),
+                               ("dictate_file", "does not take over")] {
+            XCTAssertTrue(text[name]!.contains(effect), name)
+        }
+        for (name, description) in text where !name.hasPrefix("dictate") && name != "insert_again" {
+            XCTAssertFalse(description.lowercased().contains("dictation is dropped"), name)
+            XCTAssertFalse(description.contains("without being typed"), name)
+        }
+    }
+
     // MARK: destructive commands, Library and word lists
 
     func testDestructiveCommandsNeedYes() throws {

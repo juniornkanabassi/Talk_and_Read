@@ -22,6 +22,11 @@ if (args[0] === 'mcp-manifest') {
   ]));
   process.exit(0);
 }
+if (args[0] === 'manifest') {   // only speak gets a modern title, hints and description; the others keep the legacy text
+  console.log(JSON.stringify({ name: 'talkread', tools: [{ name: 'speak', title: 'Read text aloud', description: 'read. With force: true another read stops.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } }] }));
+  process.exit(0);
+}
 if (args[0] === 'dictate-file') { console.log(JSON.stringify({ ok: false, code: 'busy' })); process.exit(1); }
 console.log(JSON.stringify({ ok: true, data: { argv: args } }));
 `);
@@ -47,6 +52,7 @@ function start() {
   const call = async (id, name, args) => { send({ id, method: 'tools/call', params: { name, arguments: args } }); return reply(id); };
   return { child, send, reply, call };
 }
+const zip = (x, y) => x.map((v, i) => [v, y[i]]);
 const argvOf = r => JSON.parse(r.result.content[0].text).data.argv;
 
 try {
@@ -105,6 +111,12 @@ try {
   const listed = (await modern(21, 'tools/list')).result;
   assert.deepEqual(listed.tools.map(t => t.name), ['status', 'speak', 'dictate_file', 'history_delete']);
   assert.ok(listed.tools.every(t => t.outputSchema?.type === 'object'));
+  // Review fix 1: the modern list carries the manifest's description (with its side-effect notes), not the legacy one.
+  const speakTool = listed.tools.find(t => t.name === 'speak');
+  assert.equal(speakTool.description, 'read. With force: true another read stops.');
+  assert.equal(speakTool.title, 'Read text aloud');
+  assert.equal(speakTool.annotations.openWorldHint, true);
+  assert.equal(listed.tools.find(t => t.name === 'status').description, 'state');   // not in the manifest: legacy text
   const read = (await modern(22, 'tools/call', { name: 'speak', arguments: { text: 'hi', force: true } })).result;
   assert.equal(read.isError, false);
   assert.deepEqual(read.structuredContent, JSON.parse(read.content[0].text));
@@ -134,11 +146,26 @@ try {
   for (const [id, value] of [[35, null], [36, [1]], [37, 'x'], [38, 1]]) {
     assert.equal((await modern(id, 'tools/call', { name: 'status', arguments: value })).error.code, -32602, JSON.stringify(value));
   }
+  // Review fix 2: an explicit null for an optional or required property is a usage error, never dropped and run.
+  for (const [id, args] of [[40, { text: 'hi', force: null }], [41, { text: null }]]) {
+    const bad = (await modern(id, 'tools/call', { name: 'speak', arguments: args })).result;
+    assert.equal(bad.isError, true, JSON.stringify(args));
+    assert.equal(bad.structuredContent.code, 'usage');
+    assert.match(bad.structuredContent.message, args.text === null ? /text must be a string/ : /force must be a boolean/);
+  }
   assert.equal(await calls(), before, 'no rejected modern request reached the CLI');
   assert.equal((await modern(39, 'tools/call', { name: 'status' })).result.isError, false);   // absent arguments: {}
   assert.equal(await calls(), before + 1);
   a.send({ id: 32, method: 'tools/list' });   // legacy again: no resultType, the CLI's list as is
-  assert.equal((await a.reply(32)).result.resultType, undefined);
+  const legacyList = (await a.reply(32)).result;
+  assert.equal(legacyList.resultType, undefined);
+  assert.equal(legacyList.tools.find(t => t.name === 'speak').description, 'read');
+  assert.equal(legacyList.tools.find(t => t.name === 'speak').title, undefined);
+  // Legacy null handling is unchanged: a null optional is dropped and the call runs, as in 1.3.0.
+  const legacyNull = await a.call(42, 'speak', { text: 'hi', force: null });
+  assert.equal(legacyNull.result.isError, false);
+  assert.deepEqual(argvOf(legacyNull).slice(0, 2), ['speak', '--text=hi']);
+  assert.equal(argvOf(legacyNull).includes('--force'), false);
 
   a.child.kill(); b.child.kill();
 
@@ -200,6 +227,31 @@ try {
   // The adapter refuses to start when the CLI cannot give a tool list.
   const dead = spawn(process.execPath, [adapter], { env: { ...process.env, TALKREAD_CLI: join(dir, 'missing') }, stdio: 'ignore' });
   assert.equal(await new Promise(resolve => dead.on('close', resolve)), 1);
+  // With the real CLI (TALKREAD_CLI, as the conformance wrapper sets it): the adapter's lists equal the CLI's own.
+  // Both lists are offline (`mcp-manifest`, `manifest`); a disposable TALKREAD_HOME keeps any socket away.
+  const real = process.env.TALKREAD_CLI;
+  if (real) {
+    const { execFileSync } = await import('node:child_process');
+    const env = { ...process.env, TALKREAD_CLI: real, TALKREAD_HOME: dir };
+    const manifest = JSON.parse(execFileSync(real, ['manifest'], { env, encoding: 'utf8' }));
+    const legacyTools = JSON.parse(execFileSync(real, ['mcp-manifest'], { env, encoding: 'utf8' }));
+    const r = spawn(process.execPath, [adapter], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let text = '';
+    r.stdout.setEncoding('utf8').on('data', chunk => { text += chunk; });
+    r.stdin.end([{ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: meta } }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }]
+      .map(m => JSON.stringify(m)).join('\n') + '\n');
+    await new Promise(resolve => r.on('close', resolve));
+    const got = Object.fromEntries(text.split('\n').filter(Boolean).map(l => JSON.parse(l)).map(m => [m.id, m.result.tools]));
+    assert.deepEqual(got[2], legacyTools, 'legacy tools/list is mcp-manifest as is');
+    assert.equal(got[1].length, manifest.tools.length);
+    for (const [tool, m] of zip(got[1], manifest.tools)) {
+      assert.deepEqual({ name: tool.name, title: tool.title, description: tool.description, annotations: tool.annotations, inputSchema: tool.inputSchema },
+        { name: m.name, title: m.title, description: m.description, annotations: m.annotations, inputSchema: m.inputSchema }, tool.name);
+    }
+    console.log(`real CLI: modern tools/list matches manifest (${got[1].length} tools)`);
+  } else {
+    console.log('real CLI comparison skipped: TALKREAD_CLI not set');
+  }
   console.log('MCP adapter checks passed');
 } finally {
   await rm(dir, { recursive: true, force: true });

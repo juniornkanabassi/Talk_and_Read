@@ -37,7 +37,7 @@ try {
   process.stderr.write(`talkread-mcp: cannot load the tool list from ${cli}: ${error.message}\n`);
   process.exit(1);
 }
-// Titles and hints for the modern tool list come from `talkread manifest`; an older CLI without it still serves both eras.
+// Titles, hints and descriptions for the modern tool list come from `talkread manifest`; an older CLI without it still serves both eras.
 let about = {};
 try {
   const { stdout } = await execFile(cli, ['manifest'], { maxBuffer: 16 * 1024 * 1024 });
@@ -99,7 +99,7 @@ const INSTRUCTIONS = 'Talk & Read reads text aloud and dictates on this Mac. Sta
 // The CLI's --json reply: the app's ControlResponse.
 const OUTPUT = { type: 'object', properties: { ok: { type: 'boolean' }, code: { type: 'string' }, message: { type: 'string' }, data: { type: 'object' } }, required: ['ok'] };
 const titled = Object.fromEntries((about.tools ?? []).map(t => [t.name, t]));
-const modernTools = tools.map(t => ({ ...t, ...(titled[t.name] && { title: titled[t.name].title, annotations: titled[t.name].annotations }), outputSchema: OUTPUT }));
+const modernTools = tools.map(t => ({ ...t, ...(titled[t.name] && { title: titled[t.name].title, description: titled[t.name].description ?? t.description, annotations: titled[t.name].annotations }), outputSchema: OUTPUT }));
 const uncached = { ttlMs: 0, cacheScope: 'private' };
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const complete = result => ({ resultType: 'complete', ...result, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'talkread', version } } });
@@ -109,8 +109,7 @@ function invalidArgument(tool, args) {
   const properties = tool.inputSchema?.properties ?? {};
   for (const [key, value] of Object.entries(args)) {
     const p = properties[key];
-    if (!p) return `unknown argument ${key}`;
-    if (value === null || value === undefined) continue;
+    if (!p) return `unknown argument ${key}`;   // no property is nullable, so an explicit null fails its type check below
     const ok = p.type === 'integer' ? Number.isSafeInteger(value) : p.type === 'number' ? Number.isFinite(value) : typeof value === p.type;
     if (!ok) return `${key} must be ${p.type === 'integer' ? 'an' : 'a'} ${p.type}`;
     if (p.enum && !p.enum.includes(value)) return `${key} must be one of ${p.enum.join(', ')}`;
