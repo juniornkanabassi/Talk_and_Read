@@ -1,5 +1,6 @@
 #!/bin/zsh
 set -euo pipefail
+CHANNEL_ICON="$(zsh "$(cd "$(dirname "$0")" && pwd)/Scripts/channel-icon.sh")"
 ROOT="${0:A:h}"
 BUILD_ROOT="${TALKREAD_BUILD_ROOT:-$HOME/Library/Caches/TalkRead-release-cache}"
 OUTPUT_ROOT="${TALKREAD_OUTPUT_ROOT:-$ROOT/../Outputs}"
@@ -52,7 +53,8 @@ if [[ "$ALPHA" == 1 ]]; then
   CLI_ID=com.juniornkanabassi.TalkAndRead.alpha.cli
   print "Alpha build: own bundle id and data folder, updates off"
 fi
-cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# Channel artwork (orange alpha, blue beta, white stable); TALKREAD_ALPHA=1 picks orange.
+cp "$CHANNEL_ICON" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/Resources/MenuBarIcon.png" "$ROOT/Resources/MenuBarIcon@2x.png" "$APP/Contents/Resources/"
 # SwiftPM resource bundles (FluidAudio ships some) must travel with the app.

@@ -181,6 +181,7 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
   fi
   print "Wrote $APPCAST"
   if [[ -n $PROMOTE ]]; then
+    die "A stable release needs a new white-icon build; rebuild instead of promoting the unchanged beta archive."
     print "\nRelease object for lib/apps.json (the website session commits it with $APPCAST):"
     release_object
   else
@@ -254,7 +255,7 @@ step "1. Build"
 if [[ -z $ZIP ]]; then
   (( ! DRY )) || export TALKREAD_OUTPUT_ROOT="$OUT/Outputs"
   # Its own scratch folder: a build elsewhere sharing the cache could replace the executable before it is packaged.
-  TALKREAD_BUILD_ROOT="$WORK/build" zsh "$ROOT/build.sh" || die "build.sh failed (if its zip already exists, pass that zip with --zip)"
+  RELEASE_CHANNEL="${CHANNEL:-stable}" TALKREAD_BUILD_ROOT="$WORK/build" zsh "$ROOT/build.sh" || die "build.sh failed (if its zip already exists, pass that zip with --zip)"
   ZIP="${TALKREAD_OUTPUT_ROOT:-$ROOT/../Outputs}/Talk & Read $SRC_VERSION.zip"
 fi
 [[ -f $ZIP ]] || die "no zip at $ZIP"
