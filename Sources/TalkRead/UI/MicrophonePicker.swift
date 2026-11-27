@@ -19,11 +19,12 @@ struct MicrophonePicker: View {
         let saved = model.settings.dictationMicrophone
         Picker("Microphone", selection: $model.settings.dictationMicrophone) {
             Text(Microphone.defaultLabel(list.inputs)).tag(String?.none)
+            Text(Microphone.automaticLabel(list.inputs)).tag(String?.some(Microphone.automatic))
             ForEach(list.inputs) { Text($0.name).tag(String?.some($0.uid)) }
-            if let saved, !list.inputs.contains(where: { $0.uid == saved }) {   // kept, and used again once it is back
+            if let saved, saved != Microphone.automatic, !list.inputs.contains(where: { $0.uid == saved }) {   // kept, and used again once it is back
                 Text("Not connected (\(Microphone.defaultLabel(list.inputs)) for now)").tag(String?.some(saved))
             }
         }
-        .help("Applies from the next dictation")
+        .help("Applies from the next dictation. Automatic uses this Mac's microphone while AirPods or other Bluetooth headphones are the input, so they keep full sound quality.")
     }
 }

@@ -213,7 +213,7 @@ enum TalkReadMain {
 
     /// Only an installed copy registers as a login item; builds and test runs never touch it.
     private func updateLoginItem(_ on: Bool) {
-        guard !TalkReadMain.invisibleChecks, Self.isInstalledCopy(Bundle.main.bundleURL.path) else { return }
+        guard !TalkReadMain.invisibleChecks, !Paths.isAlpha, Self.isInstalledCopy(Bundle.main.bundleURL.path) else { return }
         let service = SMAppService.mainApp
         let path = Bundle.main.bundleURL.path, key = "loginItemRegisteredPath"
         do {
@@ -270,11 +270,16 @@ enum TalkReadMain {
             let glyph = ReadHereGlyph.shared
             keys.onKey = { glyph.key($0, keyCode: $1, flags: $2, at: $3, settings: $4) }
             keys.onReset = { glyph.reset() }
+            // Not during a read: making an engine briefly joins the mic to the output the voice is playing on, and ⌥D ⌥S
+            // ⌥W ⌥E pressed with right Option would do it each time.
+            keys.onHoldDown = { [weak self] in self?.model.dictation.primeHold(at: $0, makeEngine: self?.reading == false) }
             keys.paused = model.hotkeysPaused
             keys.reading = reading
             keys.recording = recording
             keys.start()
             hotkeys = keys
+            model.dictation.isReading = { [weak self] in self?.reading == true }
+            model.dictation.readyEngine()                       // the first Control+` starts as fast as the rest
         }
         if hotkeys != nil, !windows.values.contains(where: Self.windowIsOpen) {
             pollTimer?.invalidate()
@@ -436,7 +441,7 @@ extension NSWindow {
         do { try await recorder.start(); return 1 }
         catch RecorderError.noPermission {} catch { return 1 }
         do { try recorder.openInput(session: 1); return 1 } catch {}
-        guard recorder.stop().isEmpty else { return 1 }
+        recorder.stop()
         let hardware = Player()
         hardware.volume = 1
         guard hardware.volume == 0 else { return 1 }

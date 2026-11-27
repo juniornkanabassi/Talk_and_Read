@@ -602,6 +602,7 @@ owe V5 "the Voices page lists Breeze American warm and calm (female only, Englis
 owe V6 "natural tone, pitch and intonation at 1.5-3x (by ear; WER is measured under R3)"
 owe V8 "read the licence sheet on the Voices page and in Settings ▸ Models; the consent says personal, non-commercial only"
 nrun T5 "fillers, spoken punctuation and vocabulary rules are covered by the TalkReadCore unit tests, which the checker does not rerun"
+owe D14 "dictate with AirPods connected, both as the input and with Automatic (by voice; MicrophoneTests covers the choice, the Bluetooth wait and the mid-stream format change)"
 
 # ---------------------------------------------------------------- report
 ids=($(grep -oE '^- \[.\] [A-Z]+[0-9]+' "$CHECKLIST" | awk '{print $NF}'))

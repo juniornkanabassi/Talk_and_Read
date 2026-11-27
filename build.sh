@@ -4,12 +4,17 @@ ROOT="${0:A:h}"
 BUILD_ROOT="${TALKREAD_BUILD_ROOT:-$HOME/Library/Caches/TalkRead-release-cache}"
 OUTPUT_ROOT="${TALKREAD_OUTPUT_ROOT:-$ROOT/../Outputs}"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$ROOT/Resources/Info.plist")
-ARCHIVE="$OUTPUT_ROOT/Talk & Read $VERSION.zip"
-DMG="$OUTPUT_ROOT/Talk & Read $VERSION.dmg"   # the website download; the zip is what Sparkle updates use
+# TALKREAD_ALPHA=1: a side-by-side alpha with its own bundle id, name and data folder, so it never touches the installed
+# app or its settings and permissions. No updates, never notarised, no disk image.
+ALPHA="${TALKREAD_ALPHA:-0}"
+APP_NAME="Talk & Read"; SUFFIX=""
+if [[ "$ALPHA" == 1 ]]; then APP_NAME="Talk & Read Alpha"; SUFFIX=" alpha"; TALKREAD_NOTARISE=0; fi
+ARCHIVE="$OUTPUT_ROOT/Talk & Read $VERSION$SUFFIX.zip"
+DMG="$OUTPUT_ROOT/Talk & Read $VERSION$SUFFIX.dmg"   # the website download; the zip is what Sparkle updates use
 for f in "$ARCHIVE" "$DMG"; do [[ ! -e "$f" ]] || { print -u2 "Refusing to overwrite $f"; exit 1; }; done
 mkdir -p "$BUILD_ROOT"
 WORK=$(mktemp -d "$BUILD_ROOT/package.XXXXXX")
-APP="$WORK/Talk & Read.app"
+APP="$WORK/$APP_NAME.app"
 TMP_ARCHIVE="$WORK/Talk & Read $VERSION.zip"
 OUTPUT_TMP="$OUTPUT_ROOT/.Talk & Read $VERSION.zip.$$"
 DMG_TMP="$OUTPUT_ROOT/.Talk & Read $VERSION.dmg.$$"
@@ -39,6 +44,14 @@ cp "$BIN_DIR/TalkReadCLI" "$APP/Contents/Helpers/talkread"
 cp "$ROOT/mcp/talkread-mcp.mjs" "$APP/Contents/Resources/mcp/talkread-mcp.mjs"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :TRSourceCommit string $COMMIT" "$APP/Contents/Info.plist"
+CLI_ID=com.juniornkanabassi.TalkAndRead.cli
+if [[ "$ALPHA" == 1 ]]; then
+  for key in CFBundleName CFBundleDisplayName; do /usr/libexec/PlistBuddy -c "Set :$key $APP_NAME" "$APP/Contents/Info.plist"; done
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.juniornkanabassi.TalkAndRead.alpha" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
+  CLI_ID=com.juniornkanabassi.TalkAndRead.alpha.cli
+  print "Alpha build: own bundle id and data folder, updates off"
+fi
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/Resources/MenuBarIcon.png" "$ROOT/Resources/MenuBarIcon@2x.png" "$APP/Contents/Resources/"
@@ -69,7 +82,7 @@ fi
 SIGN_OPTS=(--force --sign "$SIGN_ID")
 [[ "$SIGN_ID" == "-" ]] || SIGN_OPTS+=(--timestamp)   # notarisation needs Apple's secure timestamp
 # The identifiers keep the old "TalkAndRead" spelling: changing them would wipe the app's permissions and settings.
-/usr/bin/codesign "${SIGN_OPTS[@]}" --options runtime --identifier com.juniornkanabassi.TalkAndRead.cli "$APP/Contents/Helpers/talkread"
+/usr/bin/codesign "${SIGN_OPTS[@]}" --options runtime --identifier "$CLI_ID" "$APP/Contents/Helpers/talkread"
 # Sparkle's nested code inside-out, as its documentation gives for apps outside the App Store, then the framework.
 # The XPC services keep their own entitlements (the Downloader's network client).
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"

@@ -2,6 +2,7 @@
 // no-download fallback. Uses only assets macOS already has installed; it never asks the system to download any.
 import AVFoundation
 import Speech
+import TalkReadCore
 
 @MainActor final class AppleTranscriber: DictationASR {
     /// `.dictation` is the keyboard-dictation model (punctuation option); `.speech` is the newer long-form model.

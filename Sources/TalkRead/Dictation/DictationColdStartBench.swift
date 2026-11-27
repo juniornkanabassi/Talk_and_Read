@@ -232,14 +232,16 @@ import TalkReadCore
     private final class NoAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var fallbackNotice: String? { nil }
         func start() async throws { throw RecorderError.noDevice }
-        func stop() -> [Float] { [] }
+        func stop() {}
     }
     /// Feeds the clip in 100 ms buffers at speaking pace, as the microphone would, from `start()` until `stop()`.
     private final class PacedAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var fallbackNotice: String? { nil }
         var samples: [Float] = []
         var delivered = false
@@ -255,7 +257,7 @@ import TalkReadCore
                 self?.delivered = true
             }
         }
-        func stop() -> [Float] { feeder?.cancel(); feeder = nil; return [] }
+        func stop() { feeder?.cancel(); feeder = nil }
     }
     private final class NSLockingValue: @unchecked Sendable {
         private let lock = NSLock()

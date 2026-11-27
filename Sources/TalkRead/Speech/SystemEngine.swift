@@ -38,7 +38,11 @@ final class SystemEngine: SpeechEngine {
         utterance.voice = AVSpeechSynthesisVoice(identifier: voice) ?? Self.ranked("en").first
         let job = Job(text: text)
         defer { withExtendedLifetime(job) {} }   // the synthesizer's callbacks hold the job weakly
-        return try await withCheckedThrowingContinuation { job.run(utterance, $0) }
+        try Task.checkCancellation()
+        // A stopped read used to let the system voice render the rest of its chunk anyway.
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { job.run(utterance, $0) }
+        } onCancel: { job.cancel() }
     }
 
     func unload() {}
@@ -57,13 +61,16 @@ private final class Job: NSObject, AVSpeechSynthesizerDelegate, @unchecked Senda
     /// audio does, so a restart is rebased on the samples received so far.
     var segmentBase = 0.0
     var lastOffset = 0.0
-    var continuation: CheckedContinuation<SynthChunk, Error>?
+    private var continuation: CheckedContinuation<SynthChunk, Error>?
+    private var cancelled = false
+    private let lock = NSLock()                    // continuation and cancelled: cancel() comes from another thread
 
     init(text: String) { self.text = text }
 
     func run(_ utterance: AVSpeechUtterance, _ c: CheckedContinuation<SynthChunk, Error>) {
-        continuation = c
+        guard lock.withLock({ continuation = c; return !cancelled }) else { return finish(.failure(CancellationError())) }
         synthesizer.delegate = self
+        defer { if lock.withLock({ cancelled }) { synthesizer.stopSpeaking(at: .immediate) } }   // a cancel that raced the start
         synthesizer.write(utterance, toBufferCallback: { [weak self] buffer in
             // Empty buffers also arrive mid-utterance on macOS 27, so the end is the delegate's didFinish, not this.
             guard let self, let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else { return }
@@ -116,8 +123,15 @@ private final class Job: NSObject, AVSpeechSynthesizerDelegate, @unchecked Senda
         finish(.failure(CancellationError()))
     }
 
+    /// Stops rendering and ends the wait at once (whether or not the synthesizer then reports didCancel).
+    func cancel() {
+        lock.withLock { cancelled = true }
+        synthesizer.stopSpeaking(at: .immediate)
+        finish(.failure(CancellationError()))
+    }
+
     private func finish(_ r: Result<SynthChunk, Error>) {
-        continuation?.resume(with: r)
-        continuation = nil
+        let c = lock.withLock { defer { continuation = nil }; return continuation }
+        c?.resume(with: r)
     }
 }

@@ -131,6 +131,7 @@ import TalkReadCore
     private final class ClipAudio: DictationAudio {
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
+        var onStarted: ((Bool) -> Void)?
         var done: (() -> Void)?
         let fallbackNotice: String? = nil
         let samples: [Float]
@@ -149,7 +150,7 @@ import TalkReadCore
             }
         }
 
-        func stop() -> [Float] { feeding?.cancel(); return [] }
+        func stop() { feeding?.cancel() }
     }
 
     /// Words for WER, lenient on written forms: "£55 million" = "55 million pounds", "10%" = "10 per cent", "3:30pm" =

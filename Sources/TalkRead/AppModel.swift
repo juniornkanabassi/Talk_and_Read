@@ -823,11 +823,14 @@ extension EngineKind {
                     guard !Task.isCancelled, let self else { return }
                     // Busy without telling us, or the recogniser refused (still loading or draining, Sol #24): wait
                     // another period rather than give up.
-                    guard !busy, !engines.isBusy, dictation.unloadModel() else { continue }
+                    // Someone who dictates keeps the dictation model loaded, as Kokoro is for reads: a reload after the
+                    // idle timeout made the first short dictation's text come seconds after the release.
+                    let dictates = !dictation.history.isEmpty
+                    guard !busy, !engines.isBusy, dictation.unloadModel(keepSelected: dictates) else { continue }
                     engines.unloadAll(keepKokoro: true)
                     modelsWarm = false
                     unloadTask = nil
-                    Log.write("speech models unloaded after \(delay) idle (English Kokoro kept warm)")
+                    Log.write("speech models unloaded after \(delay) idle (English Kokoro\(dictates ? " and the dictation model" : "") kept warm)")
                     return
                 }
             }

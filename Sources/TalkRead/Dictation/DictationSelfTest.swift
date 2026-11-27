@@ -30,8 +30,10 @@ import WebKit
         ok = checkFocusRule() && ok
         if Paths.dataRoot.path.hasPrefix("/private/tmp") {
             ok = await checkResult() && ok
+            ok = await checkSounds() && ok
             ok = await checkPillWindow() && ok
             ok = await checkMicFallback() && ok
+            ok = await checkSpareEngine() && ok
             ok = await checkOwnership(fixture: URL(fileURLWithPath: dir)) && ok
             ok = await checkDrain(fixture: URL(fileURLWithPath: dir)) && ok
             ok = await checkWarmUp() && ok
@@ -432,6 +434,81 @@ import WebKit
         return failures.isEmpty
     }
 
+    /// The start sound as the microphone opens and the stop sound at the release, each once, never on the main thread
+    /// (alpha, 19 Nov: they had stopped being heard). Fake players: nothing reaches the speakers.
+    private final class HeardSound: ChimeSound {
+        let name: String, heard: (String) -> Void
+        var volume: Float = 1, currentTime: TimeInterval = 0
+        init(_ name: String, heard: @escaping (String) -> Void) { self.name = name; self.heard = heard }
+        func prepareToPlay() -> Bool { true }
+        func play() -> Bool { heard(Thread.isMainThread ? "main" : name); return true }
+    }
+
+    private final class Heard: @unchecked Sendable {        // written from the sounds' queue and the main thread
+        private let lock = NSLock()
+        private var list: [String] = []
+        func note(_ e: String) { lock.withLock { list.append(e) } }
+        var events: [String] { lock.withLock { list } }
+    }
+
+    private static func checkSounds() async -> Bool {
+        let heard = Heard()
+        let chimes = Chimes { name in HeardSound(name) { heard.note($0) } }
+        let audio = FakeAudio()
+        audio.log = { heard.note($0) }
+        let c = DictationController(audio: audio, asr: FakeASR(), insert: { _, _, _, _ in .inserted(confirmed: true) },
+                                    chimes: chimes)
+        c.holdSeconds = (confirmed: 0.05, done: 0.05, failed: 0.05, recheck: 0.05)
+        try? c.start(caller: DictationController.user)
+        try? await Task.sleep(for: .milliseconds(100))
+        chimes.flush()
+        let atStart = heard.events
+        try? c.stop(insert: true, caller: DictationController.user)
+        _ = await c.result()
+        chimes.flush()
+        let all = heard.events
+        try? await Task.sleep(for: .milliseconds(200))           // the pill (invisible here) hides itself
+        let ok = atStart == ["mic", DictationController.startSound]
+        let stopped = all.dropFirst(atStart.count) == [DictationController.stopSound]
+        let toggled = await checkToggleSounds()
+        print("sounds: start sound once as the mic goes live \(ok ? "ok" : "FAIL") \(atStart), stop sound once at the release "
+              + "\(stopped ? "ok" : "FAIL"), never on the main thread \(all.contains("main") ? "FAIL" : "ok"), "
+              + "Control+` toggle: start sound before the first audio, stop sound at the second press \(toggled ? "ok" : "FAIL")")
+        return ok && stopped && !all.contains("main") && toggled
+    }
+
+    /// Junior's Control+` toggle (19 Nov): the start sound waited for the first audio, 0.7 s after the key, and was not
+    /// heard. It now plays as the input goes live, before any audio has arrived, on every start.
+    private static func checkToggleSounds() async -> Bool {
+        let heard = Heard()
+        let chimes = Chimes { name in HeardSound(name) { heard.note($0) } }
+        let audio = FakeAudio()
+        audio.log = { heard.note($0) }
+        let c = DictationController(audio: audio, asr: FakeASR(), insert: { _, _, _, _ in .inserted(confirmed: true) },
+                                    chimes: chimes)
+        c.holdSeconds = (confirmed: 0.05, done: 0.05, failed: 0.05, recheck: 0.05)
+        var rounds: [Bool] = []
+        for _ in 0..<2 {                                          // every start, not just the first
+            let before = heard.events.count
+            audio.holdStartup = true                              // no audio arrives until released
+            c.handle(.toggleRecording)
+            try? await Task.sleep(for: .milliseconds(100))
+            chimes.flush()
+            let waiting = audio.startupWaiting
+            let started = Array(heard.events.dropFirst(before))
+            audio.holdStartup = false
+            audio.releaseStartup()
+            try? await Task.sleep(for: .milliseconds(50))
+            c.handle(.toggleRecording)
+            _ = await c.result()
+            chimes.flush()
+            rounds.append(waiting && started == ["mic", DictationController.startSound]
+                          && Array(heard.events.dropFirst(before + 2)) == [DictationController.stopSound])
+            try? await Task.sleep(for: .milliseconds(200))       // the result pill (invisible here) goes
+        }
+        return rounds == [true, true]
+    }
+
     /// The 0.6.0 pill that never reached the screen (P-B): the panel was made once and ordered out and in again, and
     /// macOS 27.2 kept it off the Space it came back to (Junior's full-screen Spaces: ordered in, on no Space, never on
     /// screen). Now each appearance is a new panel. Checked on the real pill, placed outside every display so nothing
@@ -506,6 +583,7 @@ import WebKit
         var onBuffer: ((AVAudioPCMBuffer) -> Void)?
         var onLevel: ((Float) -> Void)?
         var log: ((String) -> Void)?                              // "mic" when an input starts
+        var onStarted: ((Bool) -> Void)?
         var delay = Duration.zero
         var holdStartup = false
         var startupWaiting: Bool { waiting != nil }
@@ -516,11 +594,14 @@ import WebKit
         private var waiting: CheckedContinuation<Void, Error>?
 
         func start() async throws {
-            _ = stop()
+            stop()
             starts += 1
             session += 1
             running = true
             log?("mic")
+            let live = onStarted
+            onStarted = nil
+            live?(true)                                           // live before the first buffer, like the Recorder
             if holdStartup || delay > .zero {
                 let id = session, delay = delay
                 try await withCheckedThrowingContinuation { c in
@@ -533,11 +614,10 @@ import WebKit
             onBuffer?(Transcriber.buffer(ArraySlice(repeating: 0, count: 1600)))
         }
 
-        func stop() -> [Float] {
+        func stop() {
             running = false
             session += 1
             finishWait(.failure(RecorderError.stopped))
-            return []
         }
 
         private func finishWait(_ result: Result<Void, Error>) {
@@ -817,6 +897,65 @@ import WebKit
               + "never twice \(once ? "ok" : "FAIL"), not for the default \(defaultOnce ? "ok" : "FAIL"); "
               + "pill shows \"\(c.micNotice ?? audio.fallbackNotice ?? "")\" while recording, saved choice kept \(shown ? "ok" : "FAIL")")
         return opened && lateOK && shown
+    }
+
+    /// 19 Nov: the hold key's press makes the engine during the 150 ms hold; the start then only starts it. Injected
+    /// starts: no device is opened, nothing is captured.
+    private static func checkSpareEngine() async -> Bool {
+        var failures: [String] = []
+        func expect(_ name: String, _ condition: Bool) { if !condition { failures.append(name) } }
+        let r = Recorder()
+        var used: [ObjectIdentifier] = [], started = 0
+        r.startInput = { engine, _ in used.append(ObjectIdentifier(engine)) }
+        r.onStarted = { if $0 { started += 1 } }
+        r.prebuild(uid: nil)
+        let spare = r.spareEngine.map(ObjectIdentifier.init)
+        try? r.openInput(session: 1)
+        expect("made at the press and used by the start", spare != nil && used == [spare!] && r.spareEngine == nil)
+        expect("pill told once the input started", started == 1)
+        r.stop()
+
+        used = []
+        r.prebuild(uid: nil)
+        let other = r.spareEngine.map(ObjectIdentifier.init)
+        r.microphoneUID = "talkread-selftest-other"
+        r.selectDevice = { _, _ in true }
+        try? r.openInput(session: 2)
+        expect("not used for another mic", used.count == 1 && used.first != other && r.spareEngine == nil)
+        r.stop()
+
+        used = []
+        r.microphoneUID = nil
+        r.prebuild(uid: nil)
+        let stale = r.spareEngine.map(ObjectIdentifier.init)
+        r.startInput = { engine, _ in
+            used.append(ObjectIdentifier(engine))
+            if used.count == 1 { throw RecorderError.noDevice }
+        }
+        let reopened = (try? r.openInput(session: 3)) != nil
+        expect("a spare that will not start is replaced by a fresh engine", reopened && used.count == 2 && used[0] == stale
+               && used[1] != stale && r.fallbackNotice == nil)
+        r.stop()
+
+        r.prebuild(uid: nil)
+        try? await Task.sleep(for: .seconds(Recorder.spareLife + 0.2))
+        expect("unused, dropped after a second", r.spareEngine == nil)
+
+        // Made between dictations for Control+` (no hold to make it in): kept past a second, used by the next start,
+        // and a hold press then makes no second one.
+        used = []
+        r.startInput = { engine, _ in used.append(ObjectIdentifier(engine)) }
+        r.prebuild(uid: nil, keep: true)
+        let kept = r.spareEngine.map(ObjectIdentifier.init)
+        try? await Task.sleep(for: .seconds(Recorder.spareLife + 0.2))
+        r.prebuild(uid: nil)
+        expect("kept between dictations, not replaced by the hold", kept != nil && r.spareEngine.map(ObjectIdentifier.init) == kept)
+        try? r.openInput(session: 4)
+        expect("kept one used by the next start", kept != nil && used == [kept!] && r.spareEngine == nil)
+        r.stop()
+        print("spare engine: \(failures.isEmpty ? "ok" : "FAIL \(failures)") (made during the hold, used once, not for another mic, "
+              + "replaced when it will not start, dropped unused, kept between dictations for Control+`)")
+        return failures.isEmpty
     }
 
     private static func checkOwnership(fixture dir: URL) async -> Bool {

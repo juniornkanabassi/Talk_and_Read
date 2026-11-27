@@ -139,11 +139,13 @@ enum ControlSelfTest {
             let seen = await watch.value
             let loaded = model.dictation.asr.isLoaded, scheduled = model.unloadPending
             let unloaded = await waitUntil(3) { !model.unloadPending }
-            let freed = !model.dictation.asr.isLoaded && !model.dictation.multilingual.isLoaded
+            // Someone with a dictation history keeps the English dictation model warm (19 Nov); otherwise it is freed.
+            let keptDictation = model.dictation.asr.isLoaded == !model.dictation.history.isEmpty
+            let freed = keptDictation && !model.dictation.multilingual.isLoaded
                 && !qwen.isLoaded && !breeze.isLoaded && !neural.frenchLoaded && neural.isLoaded
             let idle = seen.busy && !seen.overlap && loaded && scheduled && unloaded && freed
             print("\(idle ? "PASS" : "FAIL")  idle unload around dictate-file: busy seen \(seen.busy), unload pending while busy \(seen.overlap), "
-                  + "after: loaded \(loaded), scheduled \(scheduled), fired within 3 s \(unloaded), models freed, English Kokoro kept \(freed)")
+                  + "after: loaded \(loaded), scheduled \(scheduled), fired within 3 s \(unloaded), models freed, English Kokoro (and the dictation model when there is a history) kept \(freed)")
             results.append(idle)
         } else {
             print("FAIL  dictate-file: no clip given and no Tests/Fixtures/dictation/*.wav in the current folder")

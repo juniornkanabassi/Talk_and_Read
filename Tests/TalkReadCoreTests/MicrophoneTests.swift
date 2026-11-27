@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import TalkReadCore
 
@@ -47,5 +48,83 @@ final class MicrophoneTests: XCTestCase {
         s.dictationMicrophone = ""
         XCTAssertNil(s.validated().dictationMicrophone)
         XCTAssertThrowsError(try s.set("dictationMicrophone", to: "UsbMic"))
+    }
+
+    // MARK: AirPods (18 Nov: dictation caught nothing with AirPods Pro 2 connected)
+
+    private let mac = InputDevice(uid: "BuiltInMic", name: "MacBook Pro Microphone", isDefault: false, isBuiltIn: true)
+    private let airPods = InputDevice(uid: "AirPods", name: "Junior's AirPods Pro", isDefault: true, isBluetooth: true)
+
+    func testAutomaticSwapsABluetoothDefaultForTheMacsOwnMic() {
+        let r = Microphone.resolve(Microphone.automatic, in: [mac, airPods], lidClosed: false)
+        XCTAssertEqual(r.device, mac); XCTAssertNil(r.notice)
+        XCTAssertEqual(Microphone.automaticLabel([mac, airPods], lidClosed: false), "Automatic (MacBook Pro Microphone)")
+    }
+
+    func testAutomaticFollowsAWiredOrBuiltInDefault() {
+        let r = Microphone.resolve(Microphone.automatic, in: [builtIn, usb], lidClosed: false)
+        XCTAssertNil(r.device, "the system default is left alone"); XCTAssertNil(r.notice)
+        let wiredDefault = InputDevice(uid: "UsbMic", name: "Shure MV7", isDefault: true)
+        XCTAssertNil(Microphone.resolve(Microphone.automatic, in: [mac, wiredDefault], lidClosed: false).device)
+        XCTAssertEqual(Microphone.automaticLabel([mac, wiredDefault], lidClosed: false), "Automatic (Shure MV7)")
+    }
+
+    func testAutomaticKeepsTheHeadsetWhenTheLidIsShutOrThereIsNoBuiltInMic() {
+        XCTAssertNil(Microphone.resolve(Microphone.automatic, in: [mac, airPods], lidClosed: true).device, "a shut lid silences the Mac's mic")
+        XCTAssertNil(Microphone.resolve(Microphone.automatic, in: [airPods, usb], lidClosed: false).device)
+        XCTAssertEqual(Microphone.automaticLabel([airPods], lidClosed: false), "Automatic (Junior's AirPods Pro)")
+        XCTAssertNil(Microphone.resolve(Microphone.automatic, in: [], lidClosed: false).notice, "never a not-found notice")
+    }
+
+    func testBluetoothMicsGetLongerForTheirFirstBuffer() {
+        XCTAssertEqual(Microphone.firstBufferLimit(bluetooth: false), 2)
+        XCTAssertGreaterThanOrEqual(Microphone.firstBufferLimit(bluetooth: true), 3, "the call-profile switch takes a second or two")
+        XCTAssertEqual(Microphone.effective(nil, in: [mac, airPods]), airPods)
+        XCTAssertEqual(Microphone.effective("BuiltInMic", in: [mac, airPods]), mac)
+        XCTAssertEqual(Microphone.effective("gone", in: [mac, airPods]), airPods, "an unplugged choice records from the default")
+    }
+
+    func testThisMacReportsTransportTypesAndLidState() {
+        let inputs = Microphone.inputs()
+        XCTAssertFalse(inputs.contains { $0.isBluetooth && $0.isBuiltIn })
+        _ = Microphone.lidClosed()   // reads IOKit only; must not crash on any Mac
+    }
+
+    /// A headset switching profile mid-recording changes the buffers' format (48 kHz stereo to 16 or 24 kHz mono). The
+    /// converter must follow, keeping 16 kHz mono out at the right length, never feeding the old converter new buffers.
+    func testConverterFollowsAFormatChangeMidStream() throws {
+        let a2dp = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: false))
+        let hfp = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false))
+        let narrow = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false))
+        let converter = try XCTUnwrap(StreamConverter(from: a2dp))
+        func tone(_ f: AVAudioFormat, seconds: Double) throws -> AVAudioPCMBuffer {
+            let n = AVAudioFrameCount(f.sampleRate * seconds)
+            let b = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: f, frameCapacity: n))
+            b.frameLength = n
+            for c in 0..<Int(f.channelCount) {
+                for i in 0..<Int(n) { b.floatChannelData![c][i] = 0.5 * sin(2 * .pi * 440 * Float(i) / Float(f.sampleRate)) }
+            }
+            return b
+        }
+        var out = 0, loud: Float = 0
+        for f in [a2dp, a2dp, hfp, hfp, narrow, a2dp] {
+            for _ in 0..<5 {
+                let o = try XCTUnwrap(converter.convert(try tone(f, seconds: 0.1)), "no output at \(f.sampleRate) Hz")
+                XCTAssertEqual(o.format, StreamConverter.format)
+                out += Int(o.frameLength)
+                loud = max(loud, StreamConverter.level(UnsafeBufferPointer(start: o.floatChannelData![0], count: Int(o.frameLength))))
+            }
+        }
+        XCTAssertEqual(converter.formatChanges, 3)
+        XCTAssertEqual(Double(out), 3 * 16_000, accuracy: 16_000 * 0.05, "3 s in, about 3 s of 16 kHz out")
+        XCTAssertGreaterThan(loud, 0.5, "the tone survives every format")
+        XCTAssertNil(StreamConverter(from: AVAudioFormat()), "a format with no rate is refused, not converted")
+    }
+
+    func testAlphaIsRecognisedFromItsBundleID() {
+        XCTAssertTrue(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead.alpha"))
+        XCTAssertFalse(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead"))
+        XCTAssertFalse(Paths.isAlpha(bundleID: nil))
+        XCTAssertFalse(Paths.isAlpha, "the test runner is not the alpha")
     }
 }
