@@ -21,7 +21,7 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 - Dictation no longer reports "no audio" when the microphone settles slowly: Bluetooth-aware wait for the first audio, a 0.3 s settle before a reopen, and one more attempt; when only the output moved, the running mic restarts in place.
 - No copy of each recording is kept in memory; stopping a read also stops the system voice.
 - CLI and MCP: the `mic` description now names `auto` (legacy `tools/list` and `mic --help` change by that one sentence).
-- `build.sh` refuses an icon channel that conflicts with `TALKREAD_ALPHA` or `TALKREAD_BETA`; `release.sh --promote` refuses to promote an unchanged beta archive, since a stable release needs a white-icon build.
+- `build.sh` refuses an icon channel that conflicts with `TALKREAD_ALPHA` or `TALKREAD_BETA`; `release.sh --promote` refuses a beta that carries the blue (or orange) icon, before it changes the GitHub release or the appcast, since a full release needs a white-icon build; any other beta is promoted as before.
 
 ## [1.4.0] - 2026-11-27
 

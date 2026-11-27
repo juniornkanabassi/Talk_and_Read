@@ -157,7 +157,10 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
     verify_sig "$KEY" "$SIG" "$ZIP" || die "the zip's signature in the appcast does not match the app's SUPublicEDKey"
     print "Zip verified: $LENGTH bytes, signature accepted by the app's own SUPublicEDKey"
     # Before any write: a beta built with channel icons carries the blue (or orange) icon, which a full release must not ship.
+    # shortcut: compares with this checkout's artwork only; if a channel icon is redrawn, keep the old file's hash here too.
+    [[ -f "$APP/Contents/Resources/AppIcon.icns" ]] || die "the zipped app has no AppIcon.icns"
     for c in beta alpha; do
+      [[ -f "$ROOT/Design/Icon/Channels/$c.icns" ]] || die "no $c channel artwork in this checkout"
       ! /usr/bin/cmp -s "$APP/Contents/Resources/AppIcon.icns" "$ROOT/Design/Icon/Channels/$c.icns" \
         || die "v$VERSION carries the $c channel icon; a full release needs the white icon: publish a new build instead of promoting this one"
     done
