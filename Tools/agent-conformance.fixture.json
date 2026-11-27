@@ -93,7 +93,6 @@
     ],
     "exit": 0,
     "offline": true,
-    "compare": "exit",
     "contains": [
      "Exit codes",
      "Global options"
@@ -107,7 +106,6 @@
     ],
     "exit": 0,
     "offline": true,
-    "compare": "exit",
     "contains": [
      "speak",
      "Example"
@@ -117,8 +115,7 @@
     "name": "no-arguments",
     "argv": [],
     "exit": 0,
-    "offline": true,
-    "compare": "exit"
+    "offline": true
    },
    {
     "name": "version",
