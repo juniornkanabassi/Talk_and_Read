@@ -127,7 +127,7 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
   fi
   WORK=$(mktemp -d /private/tmp/talkread-release.XXXXXX)
   trap 'rm -rf "$WORK"' EXIT
-  SEEN=$(digest "$APPCAST")
+  SEEN=$(digest "$APPCAST") LIVE=""
   APPCAST_PY=(/usr/bin/python3 -I "$ROOT/Tools/appcast.py")
   if [[ -n $WITHDRAW ]]; then
     step "Withdraw $VERSION from the appcast"
@@ -176,6 +176,8 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
       [[ $(digest "$APPCAST") == $SEEN ]] || die "$APPCAST changed while this ran; nothing was changed, rerun it"
       # Promote only runs when no higher full build is in the feed, so this one is the newest: say so, rather than leave "Latest" to GitHub.
       gh release edit "v$VERSION" --repo $GHREPO --prerelease=false --latest || die "could not mark v$VERSION a full release (rerun --promote $VERSION)"
+      # From here GitHub already serves the full release: every later failure says so, and a rerun finishes the feed.
+      LIVE=" (v$VERSION is already a full release on GitHub but the appcast still lists it as a beta: rerun --promote $VERSION to finish)"
       [[ $(gh release view "v$VERSION" --repo $GHREPO --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"') == "false false" ]] \
         || die "v$VERSION on $REPO is still a prerelease or draft (rerun --promote $VERSION)"
     fi
@@ -185,8 +187,8 @@ if [[ -n $PROMOTE$WITHDRAW ]]; then
     APPCAST="$OUT/appcast.xml"
     /bin/cp "$WORK/appcast.xml" "$APPCAST"
   else
-    [[ $(digest "$APPCAST") == $SEEN ]] || die "$APPCAST changed while this ran; rerun it"
-    /bin/cp "$WORK/appcast.xml" "$APPCAST.tmp.$$" && /bin/mv -f "$APPCAST.tmp.$$" "$APPCAST" || die "could not write $APPCAST"
+    [[ $(digest "$APPCAST") == $SEEN ]] || die "$APPCAST changed while this ran; rerun it$LIVE"
+    /bin/cp "$WORK/appcast.xml" "$APPCAST.tmp.$$" && /bin/mv -f "$APPCAST.tmp.$$" "$APPCAST" || die "could not write $APPCAST$LIVE"
   fi
   print "Wrote $APPCAST"
   if [[ -n $PROMOTE ]]; then

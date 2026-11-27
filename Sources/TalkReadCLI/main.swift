@@ -142,7 +142,7 @@ let commands: [Command] = [
 ]
 
 /// The app version: must equal Resources/Info.plist's CFBundleShortVersionString (CLITests checks it).
-let version = "1.5.0"
+let version = "1.5.1"
 
 /// MCP title and behaviour hints for each command, shown by `talkread manifest` (CLITests checks every command has one).
 /// destructive: removes or overwrites a saved choice, list or position, or types into another app. openWorld: may use the

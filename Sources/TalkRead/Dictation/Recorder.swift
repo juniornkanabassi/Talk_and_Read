@@ -46,6 +46,9 @@ final class Recorder: DictationAudio {
     private(set) var fallbackNotice: String?
     /// Called on the main thread when the input is lost mid-recording and cannot be reopened (what was said so far stays).
     var onLost: ((String) -> Void)?
+    /// Called on the main thread when the input reopened mid-recording on the system default instead of the chosen mic,
+    /// with the notice the pill shows (the recording carries on).
+    var onFallback: ((String) -> Void)?
     /// True once the input is live: the pill and the start sound come then, so neither holds up the microphone. A sound
     /// started while the engine was being made was lost, and one started while it was being prepared held the start up
     /// 50 to 150 ms; waiting for the first buffer as well made it 0.7 s late on Control+` (alpha, 19 Nov).
@@ -303,13 +306,19 @@ final class Recorder: DictationAudio {
         }
     }
 
-    @MainActor private func reopen(session id: Int) {
+    /// Internal, not private, for the self-test.
+    @MainActor func reopen(session id: Int) {
         // Not `openInput`: its failure path stops the recording, which would throw away what was already said.
-        let (fresh, notice) = makeEngine()
+        let (fresh, built) = makeEngine()
         let open = startInput ?? begin
         do {
-            do { try open(fresh, id) } catch { try open(AVAudioEngine(), id) }   // the chosen mic went away: the default
-            if let notice { fallbackNotice = notice }
+            // The chosen mic went away: the default, and the pill is told, as `onLost` tells it of a loss.
+            let notice = try Microphone.reopen(built: built, chosen: microphoneUID, devices: Microphone.inputs,
+                                               { try open(fresh, id) }, else: { try open(AVAudioEngine(), id) })
+            if let notice {
+                fallbackNotice = notice
+                onFallback?(notice)
+            }
             Log.write("dictation: input changed, reopened at \(Int(self.engine?.inputNode.outputFormat(forBus: 0).sampleRate ?? 0)) Hz")
         } catch {
             Log.write("dictation: input changed and would not reopen: \(error.localizedDescription)")

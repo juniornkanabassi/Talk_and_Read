@@ -121,6 +121,28 @@ final class MicrophoneTests: XCTestCase {
         XCTAssertNil(StreamConverter(from: AVAudioFormat()), "a format with no rate is refused, not converted")
     }
 
+    /// A mid-recording reopen reports the default taking over, including a chosen mic that was selected and then would
+    /// not start (Sol final review N1): the pill used to keep saying "Listening" on the chosen mic's name.
+    func testReopenReportsTheDefaultTakingOver() throws {
+        struct Gone: Error {}
+        let devices = [builtIn, usb]
+        var listed = 0, defaults = 0
+        let list = { listed += 1; return devices }
+        let notFound = Microphone.fallbackNotice(devices)
+        XCTAssertNil(try Microphone.reopen(built: nil, chosen: usb.uid, devices: list, {}, else: { defaults += 1 }),
+                     "the chosen mic reopened: no notice")
+        XCTAssertEqual(defaults, 0)
+        XCTAssertEqual(try Microphone.reopen(built: "Mic not found, using X", chosen: usb.uid, devices: list, {}, else: {}),
+                       "Mic not found, using X", "already gone while building: that notice")
+        XCTAssertEqual(try Microphone.reopen(built: nil, chosen: usb.uid, devices: list, { throw Gone() }, else: { defaults += 1 }),
+                       notFound, "selected, then would not start: the default records and the pill says so")
+        XCTAssertEqual(defaults, 1)
+        XCTAssertNil(try Microphone.reopen(built: nil, chosen: nil, devices: list, { throw Gone() }, else: {}),
+                     "following the default anyway: nothing to announce")
+        XCTAssertEqual(listed, 1, "the device list is read only when a notice is needed")
+        XCTAssertThrowsError(try Microphone.reopen(built: nil, chosen: usb.uid, devices: list, { throw Gone() }, else: { throw Gone() }))
+    }
+
     func testAlphaIsRecognisedFromItsBundleID() {
         XCTAssertTrue(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead.alpha"))
         XCTAssertFalse(Paths.isAlpha(bundleID: "com.juniornkanabassi.TalkAndRead"))

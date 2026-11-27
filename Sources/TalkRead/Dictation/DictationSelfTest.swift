@@ -880,6 +880,18 @@ import WebKit
         let defaultOnce = (try? late.openInput(session: 3)) == nil && engines.count == 1 && late.fallbackNotice == nil
         let lateOK = retried && once && defaultOnce
 
+        // Final review N1: mid-recording the input reopens, the chosen mic is selected but will not start, and the default
+        // takes over: the pill is told through onFallback, not left on the chosen mic.
+        let mid = Recorder()
+        mid.microphoneUID = "talkread-selftest-mid"
+        mid.selectDevice = { _, _ in true }
+        var midStarts = 0
+        mid.startInput = { _, _ in midStarts += 1; if midStarts == 1 { throw RecorderError.noDevice } }
+        var told: String?
+        mid.onFallback = { told = $0 }
+        mid.reopen(session: 0)
+        let reopened = midStarts == 2 && told == Microphone.fallbackNotice(Microphone.inputs()) && mid.fallbackNotice == told
+
         let audio = FakeAudio()
         audio.fallbackNotice = "Mic not found, using Selftest Default"
         let c = DictationController(audio: audio, asr: FakeASR()) { _, _, _, _ in .inserted(confirmed: true) }
@@ -895,8 +907,9 @@ import WebKit
         print("mic fallback: Recorder tried the saved mic and fell back with \"\(notice ?? "no notice")\" \(opened ? "ok" : "FAIL"); "
               + "selected then gone before starting: retried once on a fresh default engine \(retried ? "ok" : "FAIL"), "
               + "never twice \(once ? "ok" : "FAIL"), not for the default \(defaultOnce ? "ok" : "FAIL"); "
-              + "pill shows \"\(c.micNotice ?? audio.fallbackNotice ?? "")\" while recording, saved choice kept \(shown ? "ok" : "FAIL")")
-        return opened && lateOK && shown
+              + "pill shows \"\(c.micNotice ?? audio.fallbackNotice ?? "")\" while recording, saved choice kept \(shown ? "ok" : "FAIL"); "
+              + "mid-recording reopen on the default tells the pill \(reopened ? "ok" : "FAIL")")
+        return opened && lateOK && shown && reopened
     }
 
     /// 19 Nov: the hold key's press makes the engine during the 150 ms hold; the start then only starts it. Injected

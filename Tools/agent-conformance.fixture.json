@@ -1,6 +1,6 @@
 {
  "app": "talk-and-read",
- "version": "1.5.0",
+ "version": "1.5.1",
  "pass_env": [
   "PATH",
   "TALKREAD_CLI"
@@ -180,7 +180,7 @@
      "ok": true,
      "data": {
       "name": "talkread",
-      "version": "1.5.0"
+      "version": "1.5.1"
      }
     }
    },

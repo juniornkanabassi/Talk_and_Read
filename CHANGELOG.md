@@ -4,6 +4,15 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-27
+
+α. Fixes from the final release review. Every CLI and MCP contract is unchanged apart from the version number.
+
+### Fixed
+
+- Dictation: when the chosen microphone disappears during a recording and the system default takes over, the controller's microphone notice now changes to "Mic not found, using …", including for a mic that was selected and then would not start. The pill shows it until the first words appear, the same rule as the other microphone notices; once words show, the words stay.
+- `release.sh --promote`: when the appcast changes, or cannot be written, after GitHub has already been marked a full release, the error now says GitHub is promoted and that rerunning `--promote` finishes the feed. Exit code unchanged (1).
+
 ## [1.5.0] - 2026-11-27
 
 α. Merges the installed Alpha's dictation work (branch `airpods-mic`, 409f60f) and the release-channel icons (branch `channel-icons`) into the 1.4.0 agent interface. Every 1.4.0 CLI and MCP contract is kept.

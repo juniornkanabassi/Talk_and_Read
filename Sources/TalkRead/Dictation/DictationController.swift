@@ -448,6 +448,10 @@ enum DictationError: LocalizedError, Equatable {
             guard let self, gen == generation, case .recording = state else { return }
             micNotice = notice
         }
+        (audio as? Recorder)?.onFallback = { [weak self] notice in   // mid-recording, the default took over
+            guard let self, gen == generation, case .recording = state else { return }
+            micNotice = notice
+        }
         do {
             try await audio.start()
         } catch {

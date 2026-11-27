@@ -43,6 +43,18 @@ public enum Microphone {
         "Mic not found, using \(devices.first(where: \.isDefault)?.name ?? "the system default")"
     }
 
+    /// Reopens the input under a running recording: `chosen` (the engine built for `uid`), else `systemDefault`. Returns the
+    /// pill's notice once one is live: `built` when the chosen mic was already gone while building, the fallback notice
+    /// when it was selected but would not start (it went away in between), nil when the chosen input or the default the
+    /// user follows is recording. Throws when neither starts.
+    public static func reopen(built: String?, chosen uid: String?, devices: () -> [InputDevice],
+                              _ chosen: () throws -> Void, else systemDefault: () throws -> Void) throws -> String? {
+        do { try chosen(); return built } catch {
+            try systemDefault()
+            return built ?? (uid == nil ? nil : fallbackNotice(devices()))
+        }
+    }
+
     /// "System default (MacBook Pro Microphone)", for the pickers.
     public static func defaultLabel(_ devices: [InputDevice]) -> String {
         devices.first(where: \.isDefault).map { "System default (\($0.name))" } ?? "System default"
