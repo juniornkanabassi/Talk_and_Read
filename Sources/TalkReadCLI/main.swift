@@ -145,7 +145,8 @@ let commands: [Command] = [
 let version = "1.4.0"
 
 /// MCP title and behaviour hints for each command, shown by `talkread manifest` (CLITests checks every command has one).
-/// destructive: removes or overwrites something the user made, or types into another app; openWorld: uses the network.
+/// destructive: removes or overwrites a saved choice, list or position, or types into another app. openWorld: may use the
+/// network, including a first-use model download behind a read or dictation, or update checks a setting turns on.
 struct About {
     let title: String
     var readOnly = false, destructive = false, idempotent = false, openWorld = false
@@ -155,22 +156,24 @@ let about: [String: About] = [
     "status": .read("Status"), "voices": .read("List voices"), "dictation-last": .read("Last dictation"),
     "history": .read("History"), "library": .read("Library"), "settings-get": .read("Read settings"),
     "vocabulary": .read("Vocabulary"), "pronunciations": .read("Pronunciations"),
-    "speak": About(title: "Read text aloud"), "read-selection": About(title: "Read the selection"),
-    "read-here": About(title: "Read from here"), "read-file": About(title: "Read a file aloud"),
+    "speak": About(title: "Read text aloud", openWorld: true), "read-selection": About(title: "Read the selection", openWorld: true),
+    "read-here": About(title: "Read from here", openWorld: true), "read-file": About(title: "Read a file aloud", openWorld: true),
     "pause": About(title: "Pause reading", idempotent: true), "resume": About(title: "Resume reading", idempotent: true),
     "stop": About(title: "Stop reading", idempotent: true), "skip": About(title: "Skip sentences"),
-    "speed": About(title: "Set the reading speed", idempotent: true), "voice": About(title: "Choose the voice", idempotent: true),
-    "mic": About(title: "List or choose the microphone", idempotent: true),
-    "dictate-start": About(title: "Start dictation"),
-    "dictate-stop": About(title: "Stop dictation and insert", destructive: true),
+    "speed": About(title: "Set the reading speed", destructive: true, idempotent: true), "voice": About(title: "Choose the voice", destructive: true, idempotent: true),
+    "mic": About(title: "List or choose the microphone", destructive: true, idempotent: true),
+    "dictate-start": About(title: "Start dictation", openWorld: true),
+    "dictate-stop": About(title: "Stop dictation and insert", destructive: true, openWorld: true),
     "dictate-cancel": About(title: "Cancel dictation", destructive: true, idempotent: true),
     "insert-again": About(title: "Insert a dictation again", destructive: true),
     "history-delete": About(title: "Delete a History entry", destructive: true, idempotent: true),
-    "read-again": About(title: "Read a History entry again"), "dictate-file": About(title: "Transcribe an audio file"),
-    "open": About(title: "Open a document"), "open-url": About(title: "Open a web page", openWorld: true),
-    "read-pasted": About(title: "Read pasted text"), "library-open": About(title: "Open a Library document"),
+    "read-again": About(title: "Read a History entry again", openWorld: true),
+    "dictate-file": About(title: "Transcribe an audio file", openWorld: true),
+    "open": About(title: "Open a document", openWorld: true), "open-url": About(title: "Open a web page", openWorld: true),
+    "read-pasted": About(title: "Read pasted text", openWorld: true),
+    "library-open": About(title: "Open a Library document", destructive: true, openWorld: true),
     "library-remove": About(title: "Remove from the Library", destructive: true, idempotent: true),
-    "settings-set": About(title: "Change a setting", destructive: true, idempotent: true),
+    "settings-set": About(title: "Change a setting", destructive: true, idempotent: true, openWorld: true),
     "shortcuts-reset": About(title: "Reset shortcuts", destructive: true, idempotent: true),
     "vocabulary-set": About(title: "Add or change a vocabulary row", destructive: true, idempotent: true),
     "vocabulary-remove": About(title: "Remove a vocabulary row", destructive: true, idempotent: true),

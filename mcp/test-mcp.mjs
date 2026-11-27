@@ -2,7 +2,7 @@
 // Protocol test for talkread-mcp.mjs against a fake CLI (TALKREAD_CLI): needs no running app. Run: node mcp/test-mcp.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ const dir = await mkdtemp(join(tmpdir(), 'talkread-mcp-'));
 const fake = join(dir, 'talkread');
 await writeFile(fake, `#!/usr/bin/env node
 const args = process.argv.slice(2);
+require('node:fs').appendFileSync(${JSON.stringify(join(dir, 'calls.log'))}, args[0] + '\\n');
 if (args[0] === 'mcp-manifest') {
   console.log(JSON.stringify([
     { name: 'status', description: 'state', inputSchema: { type: 'object', properties: {}, required: [] } },
@@ -123,6 +124,19 @@ try {
   assert.equal(old.error.code, -32022);
   assert.deepEqual(old.error.data, { supported: ['2026-07-28'], requested: '1900-01-01' });
   assert.equal((await modern(31, 'tools/list', {}, { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' })).error.code, -32602);
+  // Either namespaced key makes a request modern, and then both are required: capabilities alone never runs a tool.
+  const calls = async () => (await readFile(join(dir, 'calls.log'), 'utf8')).split('\n').filter(c => c && !c.includes('manifest')).length;
+  const before = await calls();
+  const capsOnly = { 'io.modelcontextprotocol/clientCapabilities': {} };
+  assert.equal((await modern(33, 'tools/call', { name: 'speak', arguments: { text: 'hi' } }, capsOnly)).error.code, -32602);
+  assert.equal((await modern(34, 'tools/list', {}, capsOnly)).error.code, -32602);
+  // Only an absent arguments key means {}: null, arrays and scalars are -32602.
+  for (const [id, value] of [[35, null], [36, [1]], [37, 'x'], [38, 1]]) {
+    assert.equal((await modern(id, 'tools/call', { name: 'status', arguments: value })).error.code, -32602, JSON.stringify(value));
+  }
+  assert.equal(await calls(), before, 'no rejected modern request reached the CLI');
+  assert.equal((await modern(39, 'tools/call', { name: 'status' })).result.isError, false);   // absent arguments: {}
+  assert.equal(await calls(), before + 1);
   a.send({ id: 32, method: 'tools/list' });   // legacy again: no resultType, the CLI's list as is
   assert.equal((await a.reply(32)).result.resultType, undefined);
 

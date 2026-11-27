@@ -218,6 +218,12 @@ final class CLITests: XCTestCase {
             let hints = try XCTUnwrap(tool["annotations"] as? [String: Bool], name)
             XCTAssertEqual(Set(hints.keys), ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"], name)
             if hints["readOnlyHint"] == true { XCTAssertEqual(hints["destructiveHint"], false, name) }
+            // Network side effects (downloads, fetches, update checks a setting turns on) and overwrites of saved state.
+            let network: Set = ["speak", "read_selection", "read_here", "read_file", "read_again", "read_pasted", "open", "open_url",
+                                "library_open", "dictate_start", "dictate_stop", "dictate_file", "settings_set", "models", "update_check"]
+            XCTAssertEqual(hints["openWorldHint"], network.contains(name), name)
+            if ["speed", "voice", "mic", "settings_set", "library_open", "vocabulary_set", "pronunciation_set", "dictate_cancel",
+                "dictate_stop", "insert_again"].contains(name) { XCTAssertEqual(hints["destructiveHint"], true, name) }
             // Every removal that needs --yes is marked destructive.
             if (old["inputSchema"] as? [String: Any])?["required"].flatMap({ $0 as? [String] })?.contains("yes") == true {
                 XCTAssertEqual(hints["destructiveHint"], true, name)

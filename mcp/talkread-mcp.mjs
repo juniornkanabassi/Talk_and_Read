@@ -131,7 +131,7 @@ async function modern(id, method, params, meta) {
   if (method === 'server/discover') return reply(id, complete({ ...uncached, supportedVersions: [MODERN], capabilities: { tools: {} }, instructions: INSTRUCTIONS }));
   if (method === 'tools/list') return reply(id, complete({ ...uncached, tools: modernTools }));
   if (method !== 'tools/call') return fail(-32601, `Method not found: ${method}`);
-  const tool = tools.find(item => item.name === params.name), args = params.arguments ?? {};
+  const tool = tools.find(item => item.name === params.name), args = 'arguments' in params ? params.arguments : {};   // null is not {}
   if (!tool || !isObject(args)) return fail(-32602, tool ? 'Invalid tool arguments' : `Unknown tool: ${params.name}`);
   const problem = invalidArgument(tool, args);
   if (problem) {
@@ -153,7 +153,7 @@ async function handle(message) {
   if (request.id === undefined) return;   // notification
   const { id, method, params } = request;
   const meta = isObject(params) && isObject(params._meta) ? params._meta : null;
-  if (method === 'server/discover' || (meta && VERSION in meta)) return modern(id, method, isObject(params) ? params : {}, meta ?? {});
+  if (method === 'server/discover' || (meta && (VERSION in meta || CAPS in meta))) return modern(id, method, isObject(params) ? params : {}, meta ?? {});
   if (method === 'initialize') {
     reply(id, { protocolVersion: params?.protocolVersion === '2025-11-25' ? '2025-11-25' : '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'talkread', version } });
   } else if (method === 'ping') {
