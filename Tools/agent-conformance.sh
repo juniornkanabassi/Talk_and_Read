@@ -4,15 +4,18 @@
 # TALKREAD_HOME points at the harness's disposable home, so the CLI never starts Talk & Read.
 # Usage: zsh Tools/agent-conformance.sh [report.json]   (default /private/tmp/talkread-conformance-report.json)
 #        zsh Tools/agent-conformance.sh --capture-baseline   (only with main's CLI and adapter)
-# TALKREAD_CLI: the built CLI (default /private/tmp/talkread-build/debug/TalkReadCLI, from
-#   `swift build --product TalkReadCLI --scratch-path /private/tmp/talkread-build`).
+# TALKREAD_SCRATCH: the SwiftPM scratch path holding the built CLI and test bundle (default /private/tmp/talkread-build,
+#   from `swift build --product TalkReadCLI` and `swift build --product TalkReadPackageTests` with that --scratch-path).
+# TALKREAD_CLI: the built CLI (default $TALKREAD_SCRATCH/debug/TalkReadCLI). The app suite (T3) is test-mcp.mjs and the
+#   prebuilt Swift tests (`swift test --skip-build`); the app target itself is not needed.
 # TALKREAD_MCP: the adapter (default this checkout's mcp/talkread-mcp.mjs).
 # AGENT_DEVELOPMENT_ROOT or DEVELOPMENT_ROOT: folder holding Tools/agent_conformance.py (default JuniorOS Development).
 # Exit 0 only when every required rule passes. The scratch folder is removed on exit; the report stays.
 set -euo pipefail
 src="${0:A:h:h}"
 development="${AGENT_DEVELOPMENT_ROOT:-${DEVELOPMENT_ROOT:-$HOME/JuniorOS/02 Projects/Development}}"
-export TALKREAD_CLI="${TALKREAD_CLI:-/private/tmp/talkread-build/debug/TalkReadCLI}"
+export TALKREAD_SCRATCH="${TALKREAD_SCRATCH:-/private/tmp/talkread-build}"
+export TALKREAD_CLI="${TALKREAD_CLI:-$TALKREAD_SCRATCH/debug/TalkReadCLI}"
 mcp="${TALKREAD_MCP:-$src/mcp/talkread-mcp.mjs}"
 [[ -x $TALKREAD_CLI ]] || { print -u2 "No CLI at $TALKREAD_CLI: build it first or set TALKREAD_CLI."; exit 2 }
 scratch=$(mktemp -d /private/tmp/talkread-conformance.XXXXXX)
@@ -25,5 +28,5 @@ args=(--cli "$(argv "$TALKREAD_CLI")" --mcp "$(argv "$node" "$mcp")"
 if [[ "${1:-}" == --capture-baseline ]]; then
   python3 -I "$development/Tools/agent_conformance.py" "${args[@]}" --capture-baseline
 else
-  python3 -I "$development/Tools/agent_conformance.py" "${args[@]}" --report "${1:-/private/tmp/talkread-conformance-report.json}"
+  python3 -I "$development/Tools/agent_conformance.py" "${args[@]}" --run-app-suite --report "${1:-/private/tmp/talkread-conformance-report.json}"
 fi

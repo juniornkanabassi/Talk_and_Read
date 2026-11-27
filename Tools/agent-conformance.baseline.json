@@ -1,5 +1,5 @@
 {
- "captured": "2026-11-27T02:22:58Z",
+ "captured": "2026-11-27T02:31:00Z",
  "catalogue": [
   {
    "description": "Report reading, dictation, model and permission state.",
@@ -825,6 +825,7 @@
  "cli": {
   "app-refusal": {
    "exit": 1,
+   "stderr": "",
    "stdout": {
     "code": "busy",
     "message": "Another caller is dictating.",
@@ -833,6 +834,7 @@
   },
   "bad-integer": {
    "exit": 2,
+   "stderr": "",
    "stdout": {
     "code": "usage",
     "message": "sentences must be a whole number. Try: talkread skip --help",
@@ -841,14 +843,17 @@
   },
   "command-help": {
    "exit": 0,
+   "stderr": "",
    "stdout": "talkread speak <text\u2026> [--voice <voice>] [--speed <speed>] [--json] [--force]\nRead text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  text (required): Text to read.\n  --voice: Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.\n  --speed: Speed from 0.5 to 4.0.\n  --force: take over even if another caller (an agent, for example) is reading or dictating.\n  --json: print the app's reply as one line of JSON.  --caller, --request-id, --timeout: see `talkread --help`.\nExample: talkread speak \"Hello there\" --voice bf_emma --speed 1.2"
   },
   "help": {
    "exit": 0,
+   "stderr": "",
    "stdout": "talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.\n  status                Report reading, dictation, model and permission state.\n  voices                List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.\n  speak                 Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  read-selection        Read the text currently selected in the frontmost app.\n  read-here             Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.\n  read-file             Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.\n  pause                 Pause the current read.\n  resume                Resume a paused read.\n  stop                  Stop the current read.\n  skip                  Skip forward (or back, if negative) by sentences.\n  speed                 Set the reading speed, 0.5 to 4.0.\n  voice                 Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.\n  mic                   List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.\n  dictate-start         Start dictating from the microphone.\n  dictate-stop          Stop dictating and insert the text where the cursor is.\n  dictate-cancel        Cancel the dictation in progress, as Esc does: nothing is typed or kept.\n  insert-again          Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.\n  dictation-last        Print the most recent dictation.\n  history               List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.\n  history-delete        Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.\n  read-again            Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).\n  dictate-file          Transcribe an audio file (WAV, M4A) without the microphone.\n  open                  Open a document in the Talk & Read reader.\n  open-url              Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.\n  read-pasted           Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.\n  library               List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.\n  library-open          Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.\n  library-remove        Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.\n  settings-get          Read one setting, or all of them.\n  settings-set          Change a setting.\n  shortcuts-reset       Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.\n  vocabulary            List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.\n  vocabulary-set        Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.\n  vocabulary-remove     Remove a vocabulary row for good. Needs --yes.\n  vocabulary-suggestion Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.\n  pronunciations        List the pronunciations: words the voice should say differently (the text on screen stays as written).\n  pronunciation-set     Add or change a pronunciation, used from the next read.\n  pronunciation-remove  Remove a pronunciation for good. Needs --yes.\n  models                Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.\n  update-check          Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.\nGlobal options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help\nExit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.\nRun `talkread <command> --help` for one command with an example."
   },
   "history": {
    "exit": 0,
+   "stderr": "",
    "stdout": {
     "data": {
      "entries": [],
@@ -859,6 +864,7 @@
   },
   "mcp-manifest": {
    "exit": 0,
+   "stderr": "",
    "stdout": [
     {
      "description": "Report reading, dictation, model and permission state.",
@@ -1684,26 +1690,30 @@
   },
   "no-arguments": {
    "exit": 0,
+   "stderr": "",
    "stdout": "talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.\n  status                Report reading, dictation, model and permission state.\n  voices                List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.\n  speak                 Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  read-selection        Read the text currently selected in the frontmost app.\n  read-here             Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.\n  read-file             Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.\n  pause                 Pause the current read.\n  resume                Resume a paused read.\n  stop                  Stop the current read.\n  skip                  Skip forward (or back, if negative) by sentences.\n  speed                 Set the reading speed, 0.5 to 4.0.\n  voice                 Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.\n  mic                   List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.\n  dictate-start         Start dictating from the microphone.\n  dictate-stop          Stop dictating and insert the text where the cursor is.\n  dictate-cancel        Cancel the dictation in progress, as Esc does: nothing is typed or kept.\n  insert-again          Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.\n  dictation-last        Print the most recent dictation.\n  history               List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.\n  history-delete        Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.\n  read-again            Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).\n  dictate-file          Transcribe an audio file (WAV, M4A) without the microphone.\n  open                  Open a document in the Talk & Read reader.\n  open-url              Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.\n  read-pasted           Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.\n  library               List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.\n  library-open          Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.\n  library-remove        Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.\n  settings-get          Read one setting, or all of them.\n  settings-set          Change a setting.\n  shortcuts-reset       Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.\n  vocabulary            List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.\n  vocabulary-set        Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.\n  vocabulary-remove     Remove a vocabulary row for good. Needs --yes.\n  vocabulary-suggestion Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.\n  pronunciations        List the pronunciations: words the voice should say differently (the text on screen stays as written).\n  pronunciation-set     Add or change a pronunciation, used from the next read.\n  pronunciation-remove  Remove a pronunciation for good. Needs --yes.\n  models                Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.\n  update-check          Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.\nGlobal options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help\nExit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.\nRun `talkread <command> --help` for one command with an example."
   },
   "offline-speak": {
    "exit": 3,
+   "stderr": "",
    "stdout": {
     "code": "app_not_running",
-    "message": "Nothing is listening on /private/tmp/talkread-conformance.sTkQMl/h/control.sock. Open Talk & Read first.",
+    "message": "Nothing is listening on /private/tmp/talkread-conformance.VaIzLz/h/control.sock. Open Talk & Read first.",
     "ok": false
    }
   },
   "offline-status": {
    "exit": 3,
+   "stderr": "",
    "stdout": {
     "code": "app_not_running",
-    "message": "Nothing is listening on /private/tmp/talkread-conformance.sTkQMl/h/control.sock. Open Talk & Read first.",
+    "message": "Nothing is listening on /private/tmp/talkread-conformance.VaIzLz/h/control.sock. Open Talk & Read first.",
     "ok": false
    }
   },
   "removal-needs-yes": {
    "exit": 2,
+   "stderr": "",
    "stdout": {
     "code": "usage",
     "message": "history-delete removes something for good: add --yes to confirm. Try: talkread history-delete --help",
@@ -1712,6 +1722,7 @@
   },
   "speak-literal": {
    "exit": 0,
+   "stderr": "",
    "stdout": {
     "message": "Reading.",
     "ok": true
@@ -1719,6 +1730,7 @@
   },
   "status": {
    "exit": 0,
+   "stderr": "",
    "stdout": {
     "data": {
      "dictating": false,
@@ -1731,10 +1743,12 @@
   },
   "status-text": {
    "exit": 0,
+   "stderr": "",
    "stdout": "idle\ndictating=false reading=false state=idle"
   },
   "unknown-command": {
    "exit": 2,
+   "stderr": "",
    "stdout": {
     "code": "usage",
     "message": "Unknown command nope. Try: talkread  --help",
@@ -1743,6 +1757,7 @@
   },
   "unknown-flag": {
    "exit": 2,
+   "stderr": "",
    "stdout": {
     "code": "usage",
     "message": "Missing value for --nope. Try: talkread  --help",
@@ -1751,6 +1766,7 @@
   },
   "unrouted": {
    "exit": 1,
+   "stderr": "",
    "stdout": {
     "code": "unknown_command",
     "message": "The fixture has no route for this command.",
@@ -1759,6 +1775,7 @@
   },
   "voices": {
    "exit": 0,
+   "stderr": "",
    "stdout": {
     "data": {
      "english": "af_heart",
@@ -1779,7 +1796,8 @@
   }
  },
  "fallback": "2025-06-18",
- "harness_sha256": "c8445ee7be0679716fe90224a1cb3ca4e4be3a8b76c0f5c6a9168283ccc1ad58",
+ "format": 2,
+ "harness_sha256": "032b70c26a0772e794129ca6e70299072e333556a4adec25004748a918091ee1",
  "legacy": {
   "2025-06-18": {
    "1": {
