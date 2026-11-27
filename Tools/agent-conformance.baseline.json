@@ -1,5 +1,5 @@
 {
- "captured": "2026-11-27T03:20:28Z",
+ "captured": "2026-11-27T03:33:46Z",
  "catalogue": [
   {
    "description": "Report reading, dictation, model and permission state.",
@@ -1705,7 +1705,7 @@
    "stderr": "",
    "stdout": {
     "code": "app_not_running",
-    "message": "Nothing is listening on /private/tmp/talkread-conformance.Ho1LoW/h/control.sock. Open Talk & Read first.",
+    "message": "Nothing is listening on <home>/control.sock. Open Talk & Read first.",
     "ok": false
    },
    "stdout_raw": "{\"code\":\"app_not_running\",\"message\":\"Nothing is listening on <home>/control.sock. Open Talk & Read first.\",\"ok\":false}\n"
@@ -1715,7 +1715,7 @@
    "stderr": "",
    "stdout": {
     "code": "app_not_running",
-    "message": "Nothing is listening on /private/tmp/talkread-conformance.Ho1LoW/h/control.sock. Open Talk & Read first.",
+    "message": "Nothing is listening on <home>/control.sock. Open Talk & Read first.",
     "ok": false
    },
    "stdout_raw": "{\"code\":\"app_not_running\",\"message\":\"Nothing is listening on <home>/control.sock. Open Talk & Read first.\",\"ok\":false}\n"
@@ -1814,7 +1814,7 @@
  },
  "fallback": "2025-06-18",
  "format": 3,
- "harness_sha256": "0936475cadb5e312edf8712881f24c6534d26db1b07a6d5a48493fccadf69830",
+ "harness_sha256": "cbfd629f282f769decdbf19a8eb8b233ddeb8db906a1a61a4e37d2b214722958",
  "legacy": {
   "2025-06-18": {
    "1": {
@@ -3694,5 +3694,23 @@
   }
  },
  "main_version": "0.1.0",
+ "odd": {
+  "odd-json": {
+   "error": {
+    "code": -32700,
+    "message": "Parse error"
+   },
+   "id": null,
+   "jsonrpc": "2.0"
+  },
+  "odd-rpc": {
+   "error": {
+    "code": -32600,
+    "message": "Invalid Request"
+   },
+   "id": "bad-rpc",
+   "jsonrpc": "2.0"
+  }
+ },
  "revision": "94174515e2fd7236c940455ae3013817741fceef"
 }
