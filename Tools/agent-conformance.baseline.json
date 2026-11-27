@@ -1,0 +1,3736 @@
+{
+ "captured": "2026-11-27T02:22:58Z",
+ "catalogue": [
+  {
+   "description": "Report reading, dictation, model and permission state.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "status"
+  },
+  {
+   "description": "List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "voices"
+  },
+  {
+   "description": "Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "speed": {
+      "description": "Speed from 0.5 to 4.0.",
+      "type": "number"
+     },
+     "text": {
+      "description": "Text to read.",
+      "type": "string"
+     },
+     "voice": {
+      "description": "Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "speak"
+  },
+  {
+   "description": "Read the text currently selected in the frontmost app.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "read_selection"
+  },
+  {
+   "description": "Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "x": {
+      "description": "Screen point from the left edge of the main display; give with y.",
+      "type": "number"
+     },
+     "y": {
+      "description": "Screen point from the top edge of the main display; give with x.",
+      "type": "number"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "read_here"
+  },
+  {
+   "description": "Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "File to read.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "name": "read_file"
+  },
+  {
+   "description": "Pause the current read.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "pause"
+  },
+  {
+   "description": "Resume a paused read.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "resume"
+  },
+  {
+   "description": "Stop the current read.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "stop"
+  },
+  {
+   "description": "Skip forward (or back, if negative) by sentences.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "sentences": {
+      "description": "Sentences to skip; default 1.",
+      "type": "integer"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "skip"
+  },
+  {
+   "description": "Set the reading speed, 0.5 to 4.0.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "value": {
+      "description": "Speed from 0.5 to 4.0.",
+      "type": "number"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
+   "name": "speed"
+  },
+  {
+   "description": "Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "Voice id from `talkread voices`, for example af_heart, bf_emma, qwen.us_warm, ff_siwis or qwen.fr_warm.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "voice"
+  },
+  {
+   "description": "List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "uid": {
+      "description": "UID from `talkread mic`, or default for whatever macOS has as the default input. Leave out to list.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "mic"
+  },
+  {
+   "description": "Start dictating from the microphone.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "dictate_start"
+  },
+  {
+   "description": "Stop dictating and insert the text where the cursor is.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "dictate_stop"
+  },
+  {
+   "description": "Cancel the dictation in progress, as Esc does: nothing is typed or kept.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "dictate_cancel"
+  },
+  {
+   "description": "Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "Dictation id from `talkread history --kind dictated`; default the most recent.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "insert_again"
+  },
+  {
+   "description": "Print the most recent dictation.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "dictation_last"
+  },
+  {
+   "description": "List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "description": "all, read or dictated; default all.",
+      "enum": [
+       "all",
+       "read",
+       "dictated"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "Most entries to return, 1 to 500; default 50.",
+      "type": "integer"
+     },
+     "search": {
+      "description": "Only entries whose text or app name contains this, ignoring case.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "history"
+  },
+  {
+   "description": "Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Entry id from `talkread history`.",
+      "type": "string"
+     },
+     "kind": {
+      "description": "read or dictated; only needed if a read and a dictation share the id.",
+      "enum": [
+       "read",
+       "dictated"
+      ],
+      "type": "string"
+     },
+     "yes": {
+      "description": "Must be true: confirms the removal, which cannot be undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "yes"
+    ],
+    "type": "object"
+   },
+   "name": "history_delete"
+  },
+  {
+   "description": "Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "Read id from `talkread history --kind read`; default the most recent.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "read_again"
+  },
+  {
+   "description": "Transcribe an audio file (WAV, M4A) without the microphone.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Audio file to transcribe.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "name": "dictate_file"
+  },
+  {
+   "description": "Open a document in the Talk & Read reader.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Document to open.",
+      "type": "string"
+     },
+     "read": {
+      "description": "1 also starts reading it aloud; default 0.",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     },
+     "show": {
+      "description": "1 brings the main window forward; default 0 (no focus change).",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "name": "open"
+  },
+  {
+   "description": "Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "read": {
+      "description": "1 also starts reading it aloud; default 0.",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     },
+     "show": {
+      "description": "1 brings the main window forward; default 0 (no focus change).",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     },
+     "url": {
+      "description": "http or https address; a bare host such as example.com/page gets https.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "type": "object"
+   },
+   "name": "open_url"
+  },
+  {
+   "description": "Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "show": {
+      "description": "1 brings the main window forward; default 0 (no focus change).",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     },
+     "text": {
+      "description": "Text to read.",
+      "type": "string"
+     },
+     "title": {
+      "description": "Library title; default the first line.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "read_pasted"
+  },
+  {
+   "description": "List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "library"
+  },
+  {
+   "description": "Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "from": {
+      "description": "With --read 1: saved (default), start, or a word number from 0.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Document id from `talkread library`.",
+      "type": "string"
+     },
+     "read": {
+      "description": "1 also starts reading it aloud; default 0.",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     },
+     "show": {
+      "description": "1 brings the main window forward; default 0 (no focus change).",
+      "enum": [
+       "0",
+       "1"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "library_open"
+  },
+  {
+   "description": "Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "Document id from `talkread library`.",
+      "type": "string"
+     },
+     "yes": {
+      "description": "Must be true: confirms the removal, which cannot be undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "yes"
+    ],
+    "type": "object"
+   },
+   "name": "library_remove"
+  },
+  {
+   "description": "Read one setting, or all of them.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "description": "Setting name, for example speed, voiceID, frenchVoiceID, fallbackVoiceID or readShortcut. Shortcuts come back as JSON (keyCode, modifiers, display).",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "settings_get"
+  },
+  {
+   "description": "Change a setting.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "description": "Take over even if another caller is reading or dictating.",
+      "type": "boolean"
+     },
+     "key": {
+      "description": "Setting name. voiceID takes an English voice, frenchVoiceID a French one, fallbackVoiceID an English Kokoro voice (used when a slower model falls behind). The ...Shortcut keys take ctrl, option, shift and cmd joined with + and one key (ctrl+option+R, cmd+shift+F5), or off; dictationHoldKey takes rightOption, fn, rightCommand or off.",
+      "type": "string"
+     },
+     "value": {
+      "description": "New value.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ],
+    "type": "object"
+   },
+   "name": "settings_set"
+  },
+  {
+   "description": "Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "yes": {
+      "description": "Must be true: confirms the removal, which cannot be undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "yes"
+    ],
+    "type": "object"
+   },
+   "name": "shortcuts_reset"
+  },
+  {
+   "description": "List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "vocabulary"
+  },
+  {
+   "description": "Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "heard": {
+      "description": "What the recogniser hears.",
+      "type": "string"
+     },
+     "typed": {
+      "description": "What to type instead.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "heard",
+     "typed"
+    ],
+    "type": "object"
+   },
+   "name": "vocabulary_set"
+  },
+  {
+   "description": "Remove a vocabulary row for good. Needs --yes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "heard": {
+      "description": "The row's heard side, ignoring case.",
+      "type": "string"
+     },
+     "yes": {
+      "description": "Must be true: confirms the removal, which cannot be undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "heard",
+     "yes"
+    ],
+    "type": "object"
+   },
+   "name": "vocabulary_remove"
+  },
+  {
+   "description": "Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "description": "accept or dismiss.",
+      "enum": [
+       "accept",
+       "dismiss"
+      ],
+      "type": "string"
+     },
+     "heard": {
+      "description": "The suggestion's heard side, exactly as listed.",
+      "type": "string"
+     },
+     "typed": {
+      "description": "The suggestion's typed side, exactly as listed.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "heard",
+     "typed"
+    ],
+    "type": "object"
+   },
+   "name": "vocabulary_suggestion"
+  },
+  {
+   "description": "List the pronunciations: words the voice should say differently (the text on screen stays as written).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "pronunciations"
+  },
+  {
+   "description": "Add or change a pronunciation, used from the next read.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "say": {
+      "description": "How to say it.",
+      "type": "string"
+     },
+     "word": {
+      "description": "The word as written.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "say"
+    ],
+    "type": "object"
+   },
+   "name": "pronunciation_set"
+  },
+  {
+   "description": "Remove a pronunciation for good. Needs --yes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "word": {
+      "description": "The word, ignoring case.",
+      "type": "string"
+     },
+     "yes": {
+      "description": "Must be true: confirms the removal, which cannot be undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "word",
+     "yes"
+    ],
+    "type": "object"
+   },
+   "name": "pronunciation_remove"
+  },
+  {
+   "description": "Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "description": "status or download; default status.",
+      "enum": [
+       "status",
+       "download"
+      ],
+      "type": "string"
+     },
+     "model": {
+      "description": "With download: qwen (Qwen3 voices), word-timing (needed by Qwen3) or french (Kokoro's French voice).",
+      "enum": [
+       "qwen",
+       "word-timing",
+       "french"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "name": "models"
+  },
+  {
+   "description": "Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "name": "update_check"
+  }
+ ],
+ "cli": {
+  "app-refusal": {
+   "exit": 1,
+   "stdout": {
+    "code": "busy",
+    "message": "Another caller is dictating.",
+    "ok": false
+   }
+  },
+  "bad-integer": {
+   "exit": 2,
+   "stdout": {
+    "code": "usage",
+    "message": "sentences must be a whole number. Try: talkread skip --help",
+    "ok": false
+   }
+  },
+  "command-help": {
+   "exit": 0,
+   "stdout": "talkread speak <text\u2026> [--voice <voice>] [--speed <speed>] [--json] [--force]\nRead text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  text (required): Text to read.\n  --voice: Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.\n  --speed: Speed from 0.5 to 4.0.\n  --force: take over even if another caller (an agent, for example) is reading or dictating.\n  --json: print the app's reply as one line of JSON.  --caller, --request-id, --timeout: see `talkread --help`.\nExample: talkread speak \"Hello there\" --voice bf_emma --speed 1.2"
+  },
+  "help": {
+   "exit": 0,
+   "stdout": "talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.\n  status                Report reading, dictation, model and permission state.\n  voices                List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.\n  speak                 Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  read-selection        Read the text currently selected in the frontmost app.\n  read-here             Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.\n  read-file             Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.\n  pause                 Pause the current read.\n  resume                Resume a paused read.\n  stop                  Stop the current read.\n  skip                  Skip forward (or back, if negative) by sentences.\n  speed                 Set the reading speed, 0.5 to 4.0.\n  voice                 Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.\n  mic                   List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.\n  dictate-start         Start dictating from the microphone.\n  dictate-stop          Stop dictating and insert the text where the cursor is.\n  dictate-cancel        Cancel the dictation in progress, as Esc does: nothing is typed or kept.\n  insert-again          Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.\n  dictation-last        Print the most recent dictation.\n  history               List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.\n  history-delete        Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.\n  read-again            Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).\n  dictate-file          Transcribe an audio file (WAV, M4A) without the microphone.\n  open                  Open a document in the Talk & Read reader.\n  open-url              Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.\n  read-pasted           Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.\n  library               List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.\n  library-open          Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.\n  library-remove        Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.\n  settings-get          Read one setting, or all of them.\n  settings-set          Change a setting.\n  shortcuts-reset       Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.\n  vocabulary            List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.\n  vocabulary-set        Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.\n  vocabulary-remove     Remove a vocabulary row for good. Needs --yes.\n  vocabulary-suggestion Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.\n  pronunciations        List the pronunciations: words the voice should say differently (the text on screen stays as written).\n  pronunciation-set     Add or change a pronunciation, used from the next read.\n  pronunciation-remove  Remove a pronunciation for good. Needs --yes.\n  models                Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.\n  update-check          Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.\nGlobal options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help\nExit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.\nRun `talkread <command> --help` for one command with an example."
+  },
+  "history": {
+   "exit": 0,
+   "stdout": {
+    "data": {
+     "entries": [],
+     "truncated": false
+    },
+    "ok": true
+   }
+  },
+  "mcp-manifest": {
+   "exit": 0,
+   "stdout": [
+    {
+     "description": "Report reading, dictation, model and permission state.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "status"
+    },
+    {
+     "description": "List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "voices"
+    },
+    {
+     "description": "Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "speed": {
+        "description": "Speed from 0.5 to 4.0.",
+        "type": "number"
+       },
+       "text": {
+        "description": "Text to read.",
+        "type": "string"
+       },
+       "voice": {
+        "description": "Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "speak"
+    },
+    {
+     "description": "Read the text currently selected in the frontmost app.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "read_selection"
+    },
+    {
+     "description": "Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "x": {
+        "description": "Screen point from the left edge of the main display; give with y.",
+        "type": "number"
+       },
+       "y": {
+        "description": "Screen point from the top edge of the main display; give with x.",
+        "type": "number"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "read_here"
+    },
+    {
+     "description": "Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "path": {
+        "description": "File to read.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ],
+      "type": "object"
+     },
+     "name": "read_file"
+    },
+    {
+     "description": "Pause the current read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "pause"
+    },
+    {
+     "description": "Resume a paused read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "resume"
+    },
+    {
+     "description": "Stop the current read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "stop"
+    },
+    {
+     "description": "Skip forward (or back, if negative) by sentences.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "sentences": {
+        "description": "Sentences to skip; default 1.",
+        "type": "integer"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "skip"
+    },
+    {
+     "description": "Set the reading speed, 0.5 to 4.0.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "value": {
+        "description": "Speed from 0.5 to 4.0.",
+        "type": "number"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "type": "object"
+     },
+     "name": "speed"
+    },
+    {
+     "description": "Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "id": {
+        "description": "Voice id from `talkread voices`, for example af_heart, bf_emma, qwen.us_warm, ff_siwis or qwen.fr_warm.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "id"
+      ],
+      "type": "object"
+     },
+     "name": "voice"
+    },
+    {
+     "description": "List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "uid": {
+        "description": "UID from `talkread mic`, or default for whatever macOS has as the default input. Leave out to list.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "mic"
+    },
+    {
+     "description": "Start dictating from the microphone.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "dictate_start"
+    },
+    {
+     "description": "Stop dictating and insert the text where the cursor is.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "dictate_stop"
+    },
+    {
+     "description": "Cancel the dictation in progress, as Esc does: nothing is typed or kept.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "dictate_cancel"
+    },
+    {
+     "description": "Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "id": {
+        "description": "Dictation id from `talkread history --kind dictated`; default the most recent.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "insert_again"
+    },
+    {
+     "description": "Print the most recent dictation.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "dictation_last"
+    },
+    {
+     "description": "List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "description": "all, read or dictated; default all.",
+        "enum": [
+         "all",
+         "read",
+         "dictated"
+        ],
+        "type": "string"
+       },
+       "limit": {
+        "description": "Most entries to return, 1 to 500; default 50.",
+        "type": "integer"
+       },
+       "search": {
+        "description": "Only entries whose text or app name contains this, ignoring case.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "history"
+    },
+    {
+     "description": "Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "description": "Entry id from `talkread history`.",
+        "type": "string"
+       },
+       "kind": {
+        "description": "read or dictated; only needed if a read and a dictation share the id.",
+        "enum": [
+         "read",
+         "dictated"
+        ],
+        "type": "string"
+       },
+       "yes": {
+        "description": "Must be true: confirms the removal, which cannot be undone.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "yes"
+      ],
+      "type": "object"
+     },
+     "name": "history_delete"
+    },
+    {
+     "description": "Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "id": {
+        "description": "Read id from `talkread history --kind read`; default the most recent.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "read_again"
+    },
+    {
+     "description": "Transcribe an audio file (WAV, M4A) without the microphone.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "path": {
+        "description": "Audio file to transcribe.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ],
+      "type": "object"
+     },
+     "name": "dictate_file"
+    },
+    {
+     "description": "Open a document in the Talk & Read reader.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "path": {
+        "description": "Document to open.",
+        "type": "string"
+       },
+       "read": {
+        "description": "1 also starts reading it aloud; default 0.",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       },
+       "show": {
+        "description": "1 brings the main window forward; default 0 (no focus change).",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "path"
+      ],
+      "type": "object"
+     },
+     "name": "open"
+    },
+    {
+     "description": "Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "read": {
+        "description": "1 also starts reading it aloud; default 0.",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       },
+       "show": {
+        "description": "1 brings the main window forward; default 0 (no focus change).",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       },
+       "url": {
+        "description": "http or https address; a bare host such as example.com/page gets https.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "url"
+      ],
+      "type": "object"
+     },
+     "name": "open_url"
+    },
+    {
+     "description": "Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "show": {
+        "description": "1 brings the main window forward; default 0 (no focus change).",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "description": "Text to read.",
+        "type": "string"
+       },
+       "title": {
+        "description": "Library title; default the first line.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "read_pasted"
+    },
+    {
+     "description": "List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "library"
+    },
+    {
+     "description": "Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "from": {
+        "description": "With --read 1: saved (default), start, or a word number from 0.",
+        "type": "string"
+       },
+       "id": {
+        "description": "Document id from `talkread library`.",
+        "type": "string"
+       },
+       "read": {
+        "description": "1 also starts reading it aloud; default 0.",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       },
+       "show": {
+        "description": "1 brings the main window forward; default 0 (no focus change).",
+        "enum": [
+         "0",
+         "1"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "id"
+      ],
+      "type": "object"
+     },
+     "name": "library_open"
+    },
+    {
+     "description": "Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "id": {
+        "description": "Document id from `talkread library`.",
+        "type": "string"
+       },
+       "yes": {
+        "description": "Must be true: confirms the removal, which cannot be undone.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "yes"
+      ],
+      "type": "object"
+     },
+     "name": "library_remove"
+    },
+    {
+     "description": "Read one setting, or all of them.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "description": "Setting name, for example speed, voiceID, frenchVoiceID, fallbackVoiceID or readShortcut. Shortcuts come back as JSON (keyCode, modifiers, display).",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "settings_get"
+    },
+    {
+     "description": "Change a setting.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "force": {
+        "description": "Take over even if another caller is reading or dictating.",
+        "type": "boolean"
+       },
+       "key": {
+        "description": "Setting name. voiceID takes an English voice, frenchVoiceID a French one, fallbackVoiceID an English Kokoro voice (used when a slower model falls behind). The ...Shortcut keys take ctrl, option, shift and cmd joined with + and one key (ctrl+option+R, cmd+shift+F5), or off; dictationHoldKey takes rightOption, fn, rightCommand or off.",
+        "type": "string"
+       },
+       "value": {
+        "description": "New value.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "key",
+       "value"
+      ],
+      "type": "object"
+     },
+     "name": "settings_set"
+    },
+    {
+     "description": "Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "yes": {
+        "description": "Must be true: confirms the removal, which cannot be undone.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "yes"
+      ],
+      "type": "object"
+     },
+     "name": "shortcuts_reset"
+    },
+    {
+     "description": "List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "vocabulary"
+    },
+    {
+     "description": "Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "heard": {
+        "description": "What the recogniser hears.",
+        "type": "string"
+       },
+       "typed": {
+        "description": "What to type instead.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "heard",
+       "typed"
+      ],
+      "type": "object"
+     },
+     "name": "vocabulary_set"
+    },
+    {
+     "description": "Remove a vocabulary row for good. Needs --yes.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "heard": {
+        "description": "The row's heard side, ignoring case.",
+        "type": "string"
+       },
+       "yes": {
+        "description": "Must be true: confirms the removal, which cannot be undone.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "heard",
+       "yes"
+      ],
+      "type": "object"
+     },
+     "name": "vocabulary_remove"
+    },
+    {
+     "description": "Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "description": "accept or dismiss.",
+        "enum": [
+         "accept",
+         "dismiss"
+        ],
+        "type": "string"
+       },
+       "heard": {
+        "description": "The suggestion's heard side, exactly as listed.",
+        "type": "string"
+       },
+       "typed": {
+        "description": "The suggestion's typed side, exactly as listed.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "action",
+       "heard",
+       "typed"
+      ],
+      "type": "object"
+     },
+     "name": "vocabulary_suggestion"
+    },
+    {
+     "description": "List the pronunciations: words the voice should say differently (the text on screen stays as written).",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "pronunciations"
+    },
+    {
+     "description": "Add or change a pronunciation, used from the next read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "say": {
+        "description": "How to say it.",
+        "type": "string"
+       },
+       "word": {
+        "description": "The word as written.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "word",
+       "say"
+      ],
+      "type": "object"
+     },
+     "name": "pronunciation_set"
+    },
+    {
+     "description": "Remove a pronunciation for good. Needs --yes.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "word": {
+        "description": "The word, ignoring case.",
+        "type": "string"
+       },
+       "yes": {
+        "description": "Must be true: confirms the removal, which cannot be undone.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "word",
+       "yes"
+      ],
+      "type": "object"
+     },
+     "name": "pronunciation_remove"
+    },
+    {
+     "description": "Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "description": "status or download; default status.",
+        "enum": [
+         "status",
+         "download"
+        ],
+        "type": "string"
+       },
+       "model": {
+        "description": "With download: qwen (Qwen3 voices), word-timing (needed by Qwen3) or french (Kokoro's French voice).",
+        "enum": [
+         "qwen",
+         "word-timing",
+         "french"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "name": "models"
+    },
+    {
+     "description": "Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+     },
+     "name": "update_check"
+    }
+   ]
+  },
+  "no-arguments": {
+   "exit": 0,
+   "stdout": "talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.\n  status                Report reading, dictation, model and permission state.\n  voices                List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.\n  speak                 Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.\n  read-selection        Read the text currently selected in the frontmost app.\n  read-here             Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.\n  read-file             Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.\n  pause                 Pause the current read.\n  resume                Resume a paused read.\n  stop                  Stop the current read.\n  skip                  Skip forward (or back, if negative) by sentences.\n  speed                 Set the reading speed, 0.5 to 4.0.\n  voice                 Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.\n  mic                   List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.\n  dictate-start         Start dictating from the microphone.\n  dictate-stop          Stop dictating and insert the text where the cursor is.\n  dictate-cancel        Cancel the dictation in progress, as Esc does: nothing is typed or kept.\n  insert-again          Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.\n  dictation-last        Print the most recent dictation.\n  history               List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.\n  history-delete        Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.\n  read-again            Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).\n  dictate-file          Transcribe an audio file (WAV, M4A) without the microphone.\n  open                  Open a document in the Talk & Read reader.\n  open-url              Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.\n  read-pasted           Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.\n  library               List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.\n  library-open          Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.\n  library-remove        Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.\n  settings-get          Read one setting, or all of them.\n  settings-set          Change a setting.\n  shortcuts-reset       Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.\n  vocabulary            List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.\n  vocabulary-set        Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.\n  vocabulary-remove     Remove a vocabulary row for good. Needs --yes.\n  vocabulary-suggestion Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.\n  pronunciations        List the pronunciations: words the voice should say differently (the text on screen stays as written).\n  pronunciation-set     Add or change a pronunciation, used from the next read.\n  pronunciation-remove  Remove a pronunciation for good. Needs --yes.\n  models                Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.\n  update-check          Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.\nGlobal options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help\nExit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.\nRun `talkread <command> --help` for one command with an example."
+  },
+  "offline-speak": {
+   "exit": 3,
+   "stdout": {
+    "code": "app_not_running",
+    "message": "Nothing is listening on /private/tmp/talkread-conformance.sTkQMl/h/control.sock. Open Talk & Read first.",
+    "ok": false
+   }
+  },
+  "offline-status": {
+   "exit": 3,
+   "stdout": {
+    "code": "app_not_running",
+    "message": "Nothing is listening on /private/tmp/talkread-conformance.sTkQMl/h/control.sock. Open Talk & Read first.",
+    "ok": false
+   }
+  },
+  "removal-needs-yes": {
+   "exit": 2,
+   "stdout": {
+    "code": "usage",
+    "message": "history-delete removes something for good: add --yes to confirm. Try: talkread history-delete --help",
+    "ok": false
+   }
+  },
+  "speak-literal": {
+   "exit": 0,
+   "stdout": {
+    "message": "Reading.",
+    "ok": true
+   }
+  },
+  "status": {
+   "exit": 0,
+   "stdout": {
+    "data": {
+     "dictating": false,
+     "reading": false,
+     "state": "idle"
+    },
+    "message": "idle",
+    "ok": true
+   }
+  },
+  "status-text": {
+   "exit": 0,
+   "stdout": "idle\ndictating=false reading=false state=idle"
+  },
+  "unknown-command": {
+   "exit": 2,
+   "stdout": {
+    "code": "usage",
+    "message": "Unknown command nope. Try: talkread  --help",
+    "ok": false
+   }
+  },
+  "unknown-flag": {
+   "exit": 2,
+   "stdout": {
+    "code": "usage",
+    "message": "Missing value for --nope. Try: talkread  --help",
+    "ok": false
+   }
+  },
+  "unrouted": {
+   "exit": 1,
+   "stdout": {
+    "code": "unknown_command",
+    "message": "The fixture has no route for this command.",
+    "ok": false
+   }
+  },
+  "voices": {
+   "exit": 0,
+   "stdout": {
+    "data": {
+     "english": "af_heart",
+     "french": "ff_siwis",
+     "voices": [
+      {
+       "gender": "female",
+       "id": "af_heart",
+       "installed": true,
+       "language": "en",
+       "model": "Kokoro",
+       "name": "Heart"
+      }
+     ]
+    },
+    "ok": true
+   }
+  }
+ },
+ "fallback": "2025-06-18",
+ "harness_sha256": "c8445ee7be0679716fe90224a1cb3ca4e4be3a8b76c0f5c6a9168283ccc1ad58",
+ "legacy": {
+  "2025-06-18": {
+   "1": {
+    "id": 1,
+    "jsonrpc": "2.0",
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2025-06-18",
+     "serverInfo": {
+      "name": "talkread",
+      "version": "<version>"
+     }
+    }
+   },
+   "10": {
+    "id": 10,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "english": "af_heart",
+         "french": "ff_siwis",
+         "voices": [
+          {
+           "gender": "female",
+           "id": "af_heart",
+           "installed": true,
+           "language": "en",
+           "model": "Kokoro",
+           "name": "Heart"
+          }
+         ]
+        },
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "11": {
+    "id": 11,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "entries": [],
+         "truncated": false
+        },
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "12": {
+    "id": 12,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "message": "Reading.",
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "13": {
+    "id": 13,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "code": "busy",
+        "message": "Another caller is dictating.",
+        "ok": false
+       },
+       "type": "text"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "2": {
+    "id": 2,
+    "jsonrpc": "2.0",
+    "result": {
+     "tools": [
+      {
+       "description": "Report reading, dictation, model and permission state.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "status"
+      },
+      {
+       "description": "List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "voices"
+      },
+      {
+       "description": "Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "speed": {
+          "description": "Speed from 0.5 to 4.0.",
+          "type": "number"
+         },
+         "text": {
+          "description": "Text to read.",
+          "type": "string"
+         },
+         "voice": {
+          "description": "Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       },
+       "name": "speak"
+      },
+      {
+       "description": "Read the text currently selected in the frontmost app.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_selection"
+      },
+      {
+       "description": "Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "x": {
+          "description": "Screen point from the left edge of the main display; give with y.",
+          "type": "number"
+         },
+         "y": {
+          "description": "Screen point from the top edge of the main display; give with x.",
+          "type": "number"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_here"
+      },
+      {
+       "description": "Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "File to read.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "read_file"
+      },
+      {
+       "description": "Pause the current read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "pause"
+      },
+      {
+       "description": "Resume a paused read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "resume"
+      },
+      {
+       "description": "Stop the current read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "stop"
+      },
+      {
+       "description": "Skip forward (or back, if negative) by sentences.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "sentences": {
+          "description": "Sentences to skip; default 1.",
+          "type": "integer"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "skip"
+      },
+      {
+       "description": "Set the reading speed, 0.5 to 4.0.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "value": {
+          "description": "Speed from 0.5 to 4.0.",
+          "type": "number"
+         }
+        },
+        "required": [
+         "value"
+        ],
+        "type": "object"
+       },
+       "name": "speed"
+      },
+      {
+       "description": "Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Voice id from `talkread voices`, for example af_heart, bf_emma, qwen.us_warm, ff_siwis or qwen.fr_warm.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ],
+        "type": "object"
+       },
+       "name": "voice"
+      },
+      {
+       "description": "List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "uid": {
+          "description": "UID from `talkread mic`, or default for whatever macOS has as the default input. Leave out to list.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "mic"
+      },
+      {
+       "description": "Start dictating from the microphone.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_start"
+      },
+      {
+       "description": "Stop dictating and insert the text where the cursor is.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_stop"
+      },
+      {
+       "description": "Cancel the dictation in progress, as Esc does: nothing is typed or kept.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_cancel"
+      },
+      {
+       "description": "Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Dictation id from `talkread history --kind dictated`; default the most recent.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "insert_again"
+      },
+      {
+       "description": "Print the most recent dictation.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictation_last"
+      },
+      {
+       "description": "List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "all, read or dictated; default all.",
+          "enum": [
+           "all",
+           "read",
+           "dictated"
+          ],
+          "type": "string"
+         },
+         "limit": {
+          "description": "Most entries to return, 1 to 500; default 50.",
+          "type": "integer"
+         },
+         "search": {
+          "description": "Only entries whose text or app name contains this, ignoring case.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "history"
+      },
+      {
+       "description": "Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "description": "Entry id from `talkread history`.",
+          "type": "string"
+         },
+         "kind": {
+          "description": "read or dictated; only needed if a read and a dictation share the id.",
+          "enum": [
+           "read",
+           "dictated"
+          ],
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "id",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "history_delete"
+      },
+      {
+       "description": "Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Read id from `talkread history --kind read`; default the most recent.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_again"
+      },
+      {
+       "description": "Transcribe an audio file (WAV, M4A) without the microphone.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "Audio file to transcribe.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "dictate_file"
+      },
+      {
+       "description": "Open a document in the Talk & Read reader.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "Document to open.",
+          "type": "string"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "open"
+      },
+      {
+       "description": "Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "url": {
+          "description": "http or https address; a bare host such as example.com/page gets https.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "type": "object"
+       },
+       "name": "open_url"
+      },
+      {
+       "description": "Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "text": {
+          "description": "Text to read.",
+          "type": "string"
+         },
+         "title": {
+          "description": "Library title; default the first line.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       },
+       "name": "read_pasted"
+      },
+      {
+       "description": "List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "library"
+      },
+      {
+       "description": "Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "from": {
+          "description": "With --read 1: saved (default), start, or a word number from 0.",
+          "type": "string"
+         },
+         "id": {
+          "description": "Document id from `talkread library`.",
+          "type": "string"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ],
+        "type": "object"
+       },
+       "name": "library_open"
+      },
+      {
+       "description": "Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Document id from `talkread library`.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "id",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "library_remove"
+      },
+      {
+       "description": "Read one setting, or all of them.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "description": "Setting name, for example speed, voiceID, frenchVoiceID, fallbackVoiceID or readShortcut. Shortcuts come back as JSON (keyCode, modifiers, display).",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "settings_get"
+      },
+      {
+       "description": "Change a setting.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "key": {
+          "description": "Setting name. voiceID takes an English voice, frenchVoiceID a French one, fallbackVoiceID an English Kokoro voice (used when a slower model falls behind). The ...Shortcut keys take ctrl, option, shift and cmd joined with + and one key (ctrl+option+R, cmd+shift+F5), or off; dictationHoldKey takes rightOption, fn, rightCommand or off.",
+          "type": "string"
+         },
+         "value": {
+          "description": "New value.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "key",
+         "value"
+        ],
+        "type": "object"
+       },
+       "name": "settings_set"
+      },
+      {
+       "description": "Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "shortcuts_reset"
+      },
+      {
+       "description": "List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "vocabulary"
+      },
+      {
+       "description": "Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "heard": {
+          "description": "What the recogniser hears.",
+          "type": "string"
+         },
+         "typed": {
+          "description": "What to type instead.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "heard",
+         "typed"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_set"
+      },
+      {
+       "description": "Remove a vocabulary row for good. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "heard": {
+          "description": "The row's heard side, ignoring case.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "heard",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_remove"
+      },
+      {
+       "description": "Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "description": "accept or dismiss.",
+          "enum": [
+           "accept",
+           "dismiss"
+          ],
+          "type": "string"
+         },
+         "heard": {
+          "description": "The suggestion's heard side, exactly as listed.",
+          "type": "string"
+         },
+         "typed": {
+          "description": "The suggestion's typed side, exactly as listed.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "action",
+         "heard",
+         "typed"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_suggestion"
+      },
+      {
+       "description": "List the pronunciations: words the voice should say differently (the text on screen stays as written).",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "pronunciations"
+      },
+      {
+       "description": "Add or change a pronunciation, used from the next read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "say": {
+          "description": "How to say it.",
+          "type": "string"
+         },
+         "word": {
+          "description": "The word as written.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "word",
+         "say"
+        ],
+        "type": "object"
+       },
+       "name": "pronunciation_set"
+      },
+      {
+       "description": "Remove a pronunciation for good. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "word": {
+          "description": "The word, ignoring case.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "word",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "pronunciation_remove"
+      },
+      {
+       "description": "Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "description": "status or download; default status.",
+          "enum": [
+           "status",
+           "download"
+          ],
+          "type": "string"
+         },
+         "model": {
+          "description": "With download: qwen (Qwen3 voices), word-timing (needed by Qwen3) or french (Kokoro's French voice).",
+          "enum": [
+           "qwen",
+           "word-timing",
+           "french"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "models"
+      },
+      {
+       "description": "Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "update_check"
+      }
+     ]
+    }
+   },
+   "3": {
+    "id": 3,
+    "jsonrpc": "2.0",
+    "result": {}
+   },
+   "4": {
+    "id": 4,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "dictating": false,
+         "reading": false,
+         "state": "idle"
+        },
+        "message": "idle",
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "5": {
+    "error": {
+     "code": -32602,
+     "message": "Unknown argument 'nope' for status"
+    },
+    "id": 5,
+    "jsonrpc": "2.0"
+   },
+   "6": {
+    "error": {
+     "code": -32602,
+     "message": "Unknown tool: no_such_tool_x"
+    },
+    "id": 6,
+    "jsonrpc": "2.0"
+   },
+   "7": {
+    "error": {
+     "code": -32601,
+     "message": "Method not found: no/such_method"
+    },
+    "id": 7,
+    "jsonrpc": "2.0"
+   }
+  },
+  "2025-11-25": {
+   "1": {
+    "id": 1,
+    "jsonrpc": "2.0",
+    "result": {
+     "capabilities": {
+      "tools": {}
+     },
+     "protocolVersion": "2025-06-18",
+     "serverInfo": {
+      "name": "talkread",
+      "version": "<version>"
+     }
+    }
+   },
+   "10": {
+    "id": 10,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "english": "af_heart",
+         "french": "ff_siwis",
+         "voices": [
+          {
+           "gender": "female",
+           "id": "af_heart",
+           "installed": true,
+           "language": "en",
+           "model": "Kokoro",
+           "name": "Heart"
+          }
+         ]
+        },
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "11": {
+    "id": 11,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "entries": [],
+         "truncated": false
+        },
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "12": {
+    "id": 12,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "message": "Reading.",
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "13": {
+    "id": 13,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "code": "busy",
+        "message": "Another caller is dictating.",
+        "ok": false
+       },
+       "type": "text"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "2": {
+    "id": 2,
+    "jsonrpc": "2.0",
+    "result": {
+     "tools": [
+      {
+       "description": "Report reading, dictation, model and permission state.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "status"
+      },
+      {
+       "description": "List the voices with their model (Kokoro, Qwen3), language (en, fr), gender and whether each is installed, and the current English and French voices.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "voices"
+      },
+      {
+       "description": "Read text aloud: French text with the French voice, anything else with the English voice. Use - to read the text from standard input.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "speed": {
+          "description": "Speed from 0.5 to 4.0.",
+          "type": "number"
+         },
+         "text": {
+          "description": "Text to read.",
+          "type": "string"
+         },
+         "voice": {
+          "description": "Voice id for this read only, for example af_heart, qwen.us_warm or ff_siwis; overrides the language choice.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       },
+       "name": "speak"
+      },
+      {
+       "description": "Read the text currently selected in the frontmost app.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_selection"
+      },
+      {
+       "description": "Read from the start of the paragraph under the pointer to the end of its page or document, with nothing selected, as the Read from here shortcut does. Works in web pages, the Claude and Codex apps and native text views; give x and y to read the paragraph at that point instead.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "x": {
+          "description": "Screen point from the left edge of the main display; give with y.",
+          "type": "number"
+         },
+         "y": {
+          "description": "Screen point from the top edge of the main display; give with x.",
+          "type": "number"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_here"
+      },
+      {
+       "description": "Read a document (PDF, TXT, MD, RTF, DOCX, HTML, EPUB) aloud.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "File to read.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "read_file"
+      },
+      {
+       "description": "Pause the current read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "pause"
+      },
+      {
+       "description": "Resume a paused read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "resume"
+      },
+      {
+       "description": "Stop the current read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "stop"
+      },
+      {
+       "description": "Skip forward (or back, if negative) by sentences.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "sentences": {
+          "description": "Sentences to skip; default 1.",
+          "type": "integer"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "skip"
+      },
+      {
+       "description": "Set the reading speed, 0.5 to 4.0.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "value": {
+          "description": "Speed from 0.5 to 4.0.",
+          "type": "number"
+         }
+        },
+        "required": [
+         "value"
+        ],
+        "type": "object"
+       },
+       "name": "speed"
+      },
+      {
+       "description": "Choose the reading voice from the next read on. A French voice (ff_siwis, qwen.fr_warm) becomes the French voice; any other the English voice.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Voice id from `talkread voices`, for example af_heart, bf_emma, qwen.us_warm, ff_siwis or qwen.fr_warm.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ],
+        "type": "object"
+       },
+       "name": "voice"
+      },
+      {
+       "description": "List the microphones dictation can use, marking the system default and the chosen one; with a UID (or default) choose the microphone for the next dictation. A choice never interrupts a recording in progress.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "uid": {
+          "description": "UID from `talkread mic`, or default for whatever macOS has as the default input. Leave out to list.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "mic"
+      },
+      {
+       "description": "Start dictating from the microphone.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_start"
+      },
+      {
+       "description": "Stop dictating and insert the text where the cursor is.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_stop"
+      },
+      {
+       "description": "Cancel the dictation in progress, as Esc does: nothing is typed or kept.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictate_cancel"
+      },
+      {
+       "description": "Type a dictation again where the cursor is in the frontmost app, as the Dictation page's Insert Again does. Without an id, the most recent dictation (Paste last transcript). Password fields are refused.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Dictation id from `talkread history --kind dictated`; default the most recent.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "insert_again"
+      },
+      {
+       "description": "Print the most recent dictation.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "dictation_last"
+      },
+      {
+       "description": "List what was read aloud and what was dictated, newest first, as the Home page's History shows it. Read-only. Each entry has id (for history-delete, read-again and insert-again), kind (read or dictated), date (ISO 8601), app, bundleID (null for old entries) and text. Reads started inside Talk & Read have the app Talk & Read. truncated is true when very long texts made the reply stop short of the limit; ask for fewer entries or narrow the search.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "kind": {
+          "description": "all, read or dictated; default all.",
+          "enum": [
+           "all",
+           "read",
+           "dictated"
+          ],
+          "type": "string"
+         },
+         "limit": {
+          "description": "Most entries to return, 1 to 500; default 50.",
+          "type": "integer"
+         },
+         "search": {
+          "description": "Only entries whose text or app name contains this, ignoring case.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "history"
+      },
+      {
+       "description": "Delete one History entry (a read or a dictation) from this Mac for good, as the row's Delete does. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "description": "Entry id from `talkread history`.",
+          "type": "string"
+         },
+         "kind": {
+          "description": "read or dictated; only needed if a read and a dictation share the id.",
+          "enum": [
+           "read",
+           "dictated"
+          ],
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "id",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "history_delete"
+      },
+      {
+       "description": "Read a History entry aloud again, as the row's Read again does. Without an id, the most recent read (the menu's Replay last).",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Read id from `talkread history --kind read`; default the most recent.",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "read_again"
+      },
+      {
+       "description": "Transcribe an audio file (WAV, M4A) without the microphone.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "Audio file to transcribe.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "dictate_file"
+      },
+      {
+       "description": "Open a document in the Talk & Read reader.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "path": {
+          "description": "Document to open.",
+          "type": "string"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       },
+       "name": "open"
+      },
+      {
+       "description": "Open a web page in the reader, as the Library's Open web page\u2026 does: the page is fetched once and only its text is kept in the Library.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "url": {
+          "description": "http or https address; a bare host such as example.com/page gets https.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "type": "object"
+       },
+       "name": "open_url"
+      },
+      {
+       "description": "Read text aloud as Home's paste and listen does: unlike speak, the text is also kept in the Library and in the History, and shown in the reader. Use - to read the text from standard input.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "text": {
+          "description": "Text to read.",
+          "type": "string"
+         },
+         "title": {
+          "description": "Library title; default the first line.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       },
+       "name": "read_pasted"
+      },
+      {
+       "description": "List the documents in the Library, newest first: id, title, kind (pdf, web, pasted\u2026), date added, saved reading position (a word number) and whether it is being read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "library"
+      },
+      {
+       "description": "Show a Library document in the reader; with --read 1 also read it from the saved position, the start or a word number. Replies with its word count.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "from": {
+          "description": "With --read 1: saved (default), start, or a word number from 0.",
+          "type": "string"
+         },
+         "id": {
+          "description": "Document id from `talkread library`.",
+          "type": "string"
+         },
+         "read": {
+          "description": "1 also starts reading it aloud; default 0.",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         },
+         "show": {
+          "description": "1 brings the main window forward; default 0 (no focus change).",
+          "enum": [
+           "0",
+           "1"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ],
+        "type": "object"
+       },
+       "name": "library_open"
+      },
+      {
+       "description": "Remove a document from the Library for good, as Remove from Library does: its entry, its saved copy of the file and its text. The original file is not touched. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "id": {
+          "description": "Document id from `talkread library`.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "id",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "library_remove"
+      },
+      {
+       "description": "Read one setting, or all of them.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "description": "Setting name, for example speed, voiceID, frenchVoiceID, fallbackVoiceID or readShortcut. Shortcuts come back as JSON (keyCode, modifiers, display).",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "settings_get"
+      },
+      {
+       "description": "Change a setting.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "force": {
+          "description": "Take over even if another caller is reading or dictating.",
+          "type": "boolean"
+         },
+         "key": {
+          "description": "Setting name. voiceID takes an English voice, frenchVoiceID a French one, fallbackVoiceID an English Kokoro voice (used when a slower model falls behind). The ...Shortcut keys take ctrl, option, shift and cmd joined with + and one key (ctrl+option+R, cmd+shift+F5), or off; dictationHoldKey takes rightOption, fn, rightCommand or off.",
+          "type": "string"
+         },
+         "value": {
+          "description": "New value.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "key",
+         "value"
+        ],
+        "type": "object"
+       },
+       "name": "settings_set"
+      },
+      {
+       "description": "Put every shortcut and the hold to dictate key back to the defaults, as Settings \u25b8 Shortcuts \u25b8 Reset does. Your own shortcuts are lost. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "shortcuts_reset"
+      },
+      {
+       "description": "List the dictation vocabulary (what the recogniser hears and what to type instead) and the suggestions learnt from your corrections.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "vocabulary"
+      },
+      {
+       "description": "Add or change a vocabulary row: when dictation hears this, type that instead. The same word on both sides teaches its spelling.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "heard": {
+          "description": "What the recogniser hears.",
+          "type": "string"
+         },
+         "typed": {
+          "description": "What to type instead.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "heard",
+         "typed"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_set"
+      },
+      {
+       "description": "Remove a vocabulary row for good. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "heard": {
+          "description": "The row's heard side, ignoring case.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "heard",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_remove"
+      },
+      {
+       "description": "Accept (add to the vocabulary) or dismiss a suggestion from your corrections, as listed by `talkread vocabulary`.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "description": "accept or dismiss.",
+          "enum": [
+           "accept",
+           "dismiss"
+          ],
+          "type": "string"
+         },
+         "heard": {
+          "description": "The suggestion's heard side, exactly as listed.",
+          "type": "string"
+         },
+         "typed": {
+          "description": "The suggestion's typed side, exactly as listed.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "action",
+         "heard",
+         "typed"
+        ],
+        "type": "object"
+       },
+       "name": "vocabulary_suggestion"
+      },
+      {
+       "description": "List the pronunciations: words the voice should say differently (the text on screen stays as written).",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "pronunciations"
+      },
+      {
+       "description": "Add or change a pronunciation, used from the next read.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "say": {
+          "description": "How to say it.",
+          "type": "string"
+         },
+         "word": {
+          "description": "The word as written.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "word",
+         "say"
+        ],
+        "type": "object"
+       },
+       "name": "pronunciation_set"
+      },
+      {
+       "description": "Remove a pronunciation for good. Needs --yes.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "word": {
+          "description": "The word, ignoring case.",
+          "type": "string"
+         },
+         "yes": {
+          "description": "Must be true: confirms the removal, which cannot be undone.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "word",
+         "yes"
+        ],
+        "type": "object"
+       },
+       "name": "pronunciation_remove"
+      },
+      {
+       "description": "Show speech model status, or download models: without --model the Kokoro voice and dictation models (about 1 GB, waits until done); with --model one optional download (starts it and returns; status shows progress). The Breeze voices download only from the app, beside their licence.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "description": "status or download; default status.",
+          "enum": [
+           "status",
+           "download"
+          ],
+          "type": "string"
+         },
+         "model": {
+          "description": "With download: qwen (Qwen3 voices), word-timing (needed by Qwen3) or french (Kokoro's French voice).",
+          "enum": [
+           "qwen",
+           "word-timing",
+           "french"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "name": "models"
+      },
+      {
+       "description": "Check for a newer Talk & Read now, as the menu's Check for Updates\u2026 does. Replies with a checkID; `status` then shows the result under updates (upToDate, available <version> or error). Sparkle's window asks the user before anything installs.",
+       "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+       },
+       "name": "update_check"
+      }
+     ]
+    }
+   },
+   "3": {
+    "id": 3,
+    "jsonrpc": "2.0",
+    "result": {}
+   },
+   "4": {
+    "id": 4,
+    "jsonrpc": "2.0",
+    "result": {
+     "content": [
+      {
+       "text": {
+        "data": {
+         "dictating": false,
+         "reading": false,
+         "state": "idle"
+        },
+        "message": "idle",
+        "ok": true
+       },
+       "type": "text"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "5": {
+    "error": {
+     "code": -32602,
+     "message": "Unknown argument 'nope' for status"
+    },
+    "id": 5,
+    "jsonrpc": "2.0"
+   },
+   "6": {
+    "error": {
+     "code": -32602,
+     "message": "Unknown tool: no_such_tool_x"
+    },
+    "id": 6,
+    "jsonrpc": "2.0"
+   },
+   "7": {
+    "error": {
+     "code": -32601,
+     "message": "Method not found: no/such_method"
+    },
+    "id": 7,
+    "jsonrpc": "2.0"
+   }
+  }
+ },
+ "revision": "94174515e2fd7236c940455ae3013817741fceef"
+}

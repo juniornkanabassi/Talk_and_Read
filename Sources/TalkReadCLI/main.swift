@@ -141,6 +141,46 @@ let commands: [Command] = [
             example: "update-check")
 ]
 
+/// The app version: must equal Resources/Info.plist's CFBundleShortVersionString (CLITests checks it).
+let version = "1.4.0"
+
+/// MCP title and behaviour hints for each command, shown by `talkread manifest` (CLITests checks every command has one).
+/// destructive: removes or overwrites something the user made, or types into another app; openWorld: uses the network.
+struct About {
+    let title: String
+    var readOnly = false, destructive = false, idempotent = false, openWorld = false
+    static func read(_ title: String) -> About { About(title: title, readOnly: true, idempotent: true) }
+}
+let about: [String: About] = [
+    "status": .read("Status"), "voices": .read("List voices"), "dictation-last": .read("Last dictation"),
+    "history": .read("History"), "library": .read("Library"), "settings-get": .read("Read settings"),
+    "vocabulary": .read("Vocabulary"), "pronunciations": .read("Pronunciations"),
+    "speak": About(title: "Read text aloud"), "read-selection": About(title: "Read the selection"),
+    "read-here": About(title: "Read from here"), "read-file": About(title: "Read a file aloud"),
+    "pause": About(title: "Pause reading", idempotent: true), "resume": About(title: "Resume reading", idempotent: true),
+    "stop": About(title: "Stop reading", idempotent: true), "skip": About(title: "Skip sentences"),
+    "speed": About(title: "Set the reading speed", idempotent: true), "voice": About(title: "Choose the voice", idempotent: true),
+    "mic": About(title: "List or choose the microphone", idempotent: true),
+    "dictate-start": About(title: "Start dictation"),
+    "dictate-stop": About(title: "Stop dictation and insert", destructive: true),
+    "dictate-cancel": About(title: "Cancel dictation", destructive: true, idempotent: true),
+    "insert-again": About(title: "Insert a dictation again", destructive: true),
+    "history-delete": About(title: "Delete a History entry", destructive: true, idempotent: true),
+    "read-again": About(title: "Read a History entry again"), "dictate-file": About(title: "Transcribe an audio file"),
+    "open": About(title: "Open a document"), "open-url": About(title: "Open a web page", openWorld: true),
+    "read-pasted": About(title: "Read pasted text"), "library-open": About(title: "Open a Library document"),
+    "library-remove": About(title: "Remove from the Library", destructive: true, idempotent: true),
+    "settings-set": About(title: "Change a setting", destructive: true, idempotent: true),
+    "shortcuts-reset": About(title: "Reset shortcuts", destructive: true, idempotent: true),
+    "vocabulary-set": About(title: "Add or change a vocabulary row", destructive: true, idempotent: true),
+    "vocabulary-remove": About(title: "Remove a vocabulary row", destructive: true, idempotent: true),
+    "vocabulary-suggestion": About(title: "Accept or dismiss a suggestion", destructive: true, idempotent: true),
+    "pronunciation-set": About(title: "Add or change a pronunciation", destructive: true, idempotent: true),
+    "pronunciation-remove": About(title: "Remove a pronunciation", destructive: true, idempotent: true),
+    "models": About(title: "Model status or download", idempotent: true, openWorld: true),
+    "update-check": About(title: "Check for updates", openWorld: true)
+]
+
 // MARK: Output
 
 var json = false
@@ -240,7 +280,8 @@ func help(_ command: Command? = nil) {
     guard let command else {
         print("talkread <command> [options]   Control Talk & Read from the shell. A closed Talk & Read starts in the background, with no window; status never starts it.")
         for c in commands { print("  \(c.name.padding(toLength: 21, withPad: " ", startingAt: 0)) \(c.summary)") }
-        print("Global options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help")
+        print("Global options: --json  --force  --yes  --caller <name>  --request-id <uuid>  --timeout <seconds>  --help  --version")
+        print("Catalogue: `talkread mcp-manifest` prints the MCP tool list (a JSON array); `talkread manifest` prints {name, version, tools} with titles and hints.")
         print("Exit codes: 0 ok, 1 the app refused or failed, 2 usage, 3 Talk & Read is not running and could not be started.")
         print("Run `talkread <command> --help` for one command with an example.")
         return
@@ -262,7 +303,7 @@ func help(_ command: Command? = nil) {
     print("Example: talkread \(command.example)")
 }
 
-func manifest() {
+func manifestTools() -> [[String: Any]] {
     func schema(_ p: Param) -> [String: Any] {
         var s: [String: Any] = ["type": p.kind == .number ? "number" : p.kind == .integer ? "integer" : "string", "description": p.help]
         if let c = p.choices { s["enum"] = c }
@@ -277,7 +318,21 @@ func manifest() {
                 "inputSchema": ["type": "object", "properties": properties, "required": required,
                                 "additionalProperties": false] as [String: Any]]
     }
-    print(String(decoding: try! JSONSerialization.data(withJSONObject: tools, options: [.sortedKeys]), as: UTF8.self))
+    return tools
+}
+
+func printSorted(_ object: Any) {
+    print(String(decoding: try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self))
+}
+
+/// `talkread manifest`: the same tools as `mcp-manifest`, in order, each with its title and the four MCP hints.
+func manifestObject() -> [String: Any] {
+    let tools = zip(commands, manifestTools()).map { command, tool -> [String: Any] in
+        let a = about[command.name]!
+        return tool.merging(["title": a.title, "annotations": ["readOnlyHint": a.readOnly, "destructiveHint": a.destructive,
+                                                                 "idempotentHint": a.idempotent, "openWorldHint": a.openWorld]]) { $1 }
+    }
+    return ["name": "talkread", "version": version, "tools": tools]
 }
 
 // MARK: Parse
@@ -286,7 +341,7 @@ let argv = Array(CommandLine.arguments.dropFirst())
 func isNegativeNumber(_ s: String) -> Bool { s.hasPrefix("-") && s.count > 1 && Double(s) != nil }
 
 json = argv.contains("--json")   // so usage errors are JSON even when --json comes after the mistake
-var force = false, wantHelp = false, yes = false
+var force = false, wantHelp = false, wantVersion = false, yes = false
 var caller: String?, requestID: String?, timeoutOverride: Double?
 var flags: [(name: String, value: String)] = []
 var positionals: [String] = []
@@ -304,6 +359,7 @@ while index < argv.count {
     case "json": json = true; continue
     case "force": force = true; continue
     case "help": wantHelp = true; continue
+    case "version": wantVersion = true; continue
     case "yes":
         // A plain switch; the MCP adapter sends --yes=true (and false when the agent did not confirm).
         switch parts.count == 2 ? parts[1].lowercased() : "true" {
@@ -328,11 +384,13 @@ while index < argv.count {
     }
 }
 
+if wantVersion { print("talkread \(version)"); exit(0) }
 guard let first = positionals.first else {
     if wantHelp || argv.isEmpty { help(); exit(0) }
     usage("Missing command.", nil)
 }
-if first == "mcp-manifest" { manifest(); exit(0) }
+if first == "mcp-manifest" { printSorted(manifestTools()); exit(0) }
+if first == "manifest" { printSorted(manifestObject()); exit(0) }
 guard let command = commands.first(where: { $0.name == first }) else { usage("Unknown command \(first).", nil) }
 if wantHelp { help(command); exit(0) }
 if force && !command.forceable { usage("\(command.name) does not take --force.", command) }

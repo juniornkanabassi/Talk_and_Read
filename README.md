@@ -86,7 +86,7 @@ command = "node"
 args = ["/Applications/Talk & Read.app/Contents/Resources/mcp/talkread-mcp.mjs"]
 ```
 
-Any other MCP host that runs a local command works the same way. The tool list comes from `talkread mcp-manifest`, so every command is also an MCP tool. The connection is a socket that only your own user account on the same Mac can open.
+Any other MCP host that runs a local command works the same way. The tool list comes from `talkread mcp-manifest`, so every command is also an MCP tool. The server answers `initialize` at protocol 2025-06-18 or 2025-11-25, and since 1.4.0 also the stateless 2026-07-28 revision (`server/discover`, then tools with titles, behaviour hints and structured results; titles and hints come from `talkread manifest`). `talkread --version` prints the version. The connection is a socket that only your own user account on the same Mac can open.
 
 Nearly everything you can do in the windows and the menu has a command:
 

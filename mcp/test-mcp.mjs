@@ -87,6 +87,45 @@ try {
   assert.deepEqual((await a.reply(10)).result, {});
   a.send({ id: 11, method: 'bogus' });
   assert.equal((await a.reply(11)).error.code, -32601);
+  // 2025-11-25 is echoed; anything else keeps the 2025-06-18 answer.
+  a.send({ id: 12, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
+  assert.equal((await a.reply(12)).result.protocolVersion, '2025-11-25');
+  a.send({ id: 13, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+  assert.equal((await a.reply(13)).result.protocolVersion, '2025-06-18');
+
+  // 2026-07-28, per request in the same process: discovery, tools, calls, errors.
+  const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} };
+  const modern = async (id, method, params = {}, m = meta) => { a.send({ id, method, params: { ...params, _meta: m } }); return a.reply(id); };
+  const found = (await modern(20, 'server/discover')).result;
+  assert.equal(found.resultType, 'complete');
+  assert.deepEqual(found.supportedVersions, ['2026-07-28']);
+  assert.equal(found._meta['io.modelcontextprotocol/serverInfo'].version, '0.1.0');
+  assert.deepEqual([found.ttlMs, found.cacheScope], [0, 'private']);
+  const listed = (await modern(21, 'tools/list')).result;
+  assert.deepEqual(listed.tools.map(t => t.name), ['status', 'speak', 'dictate_file', 'history_delete']);
+  assert.ok(listed.tools.every(t => t.outputSchema?.type === 'object'));
+  const read = (await modern(22, 'tools/call', { name: 'speak', arguments: { text: 'hi', force: true } })).result;
+  assert.equal(read.isError, false);
+  assert.deepEqual(read.structuredContent, JSON.parse(read.content[0].text));
+  assert.deepEqual(read.structuredContent.data.argv.slice(0, 3), ['speak', '--text=hi', '--force']);
+  const busy = (await modern(23, 'tools/call', { name: 'dictate_file', arguments: { path: '/x' } })).result;
+  assert.equal(busy.isError, true);
+  assert.equal(busy.structuredContent.code, 'busy');
+  for (const [id, args] of [[24, { text: 1 }], [25, { nope: 1 }], [26, {}]]) {   // wrong type, unknown key, missing required
+    const bad = (await modern(id, 'tools/call', { name: 'speak', arguments: args })).result;
+    assert.equal(bad.isError, true);
+    assert.equal(bad.structuredContent.code, 'usage');
+  }
+  assert.equal((await modern(27, 'tools/call', { name: 'missing', arguments: {} })).error.code, -32602);
+  assert.equal((await modern(28, 'tools/call', { name: 'speak', arguments: [1] })).error.code, -32602);
+  assert.equal((await modern(29, 'ping')).error.code, -32601);
+  const old = await modern(30, 'tools/list', {}, { ...meta, 'io.modelcontextprotocol/protocolVersion': '1900-01-01' });
+  assert.equal(old.error.code, -32022);
+  assert.deepEqual(old.error.data, { supported: ['2026-07-28'], requested: '1900-01-01' });
+  assert.equal((await modern(31, 'tools/list', {}, { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' })).error.code, -32602);
+  a.send({ id: 32, method: 'tools/list' });   // legacy again: no resultType, the CLI's list as is
+  assert.equal((await a.reply(32)).result.resultType, undefined);
+
   a.child.kill(); b.child.kill();
 
   // The adapter refuses to start when the CLI cannot give a tool list.

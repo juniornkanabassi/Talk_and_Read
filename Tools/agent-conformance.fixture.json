@@ -1,0 +1,70 @@
+{
+ "app": "talk-and-read",
+ "version": "1.4.0",
+ "pass_env": ["PATH", "TALKREAD_CLI"],
+ "env": {"TALKREAD_HOME": "{home}"},
+ "volatile_keys": [],
+ "timeout_s": 20,
+ "session_timeout_s": 90,
+ "fake": {
+  "kind": "unix",
+  "socket": "control.sock",
+  "key": "command",
+  "routes": {
+   "status": {"body": {"ok": true, "message": "idle", "data": {"state": "idle", "reading": false, "dictating": false}}},
+   "voices": {"body": {"ok": true, "data": {"voices": [{"id": "af_heart", "name": "Heart", "model": "Kokoro", "language": "en", "gender": "female", "installed": true}], "english": "af_heart", "french": "ff_siwis"}}},
+   "speak": {"body": {"ok": true, "message": "Reading."}},
+   "history": {"body": {"ok": true, "data": {"entries": [], "truncated": false}}},
+   "dictate-file": {"body": {"ok": false, "code": "busy", "message": "Another caller is dictating."}}
+  },
+  "default": {"body": {"ok": false, "code": "unknown_command", "message": "The fixture has no route for this command."}}
+ },
+ "cli": {
+  "help": "help",
+  "version": "version",
+  "manifest": "manifest",
+  "offline_failure": ["offline-status", "offline-speak"],
+  "probes": [
+   {"name": "help", "argv": ["--help"], "exit": 0, "offline": true, "compare": "exit", "contains": ["Exit codes", "mcp-manifest", "--version"]},
+   {"name": "command-help", "argv": ["speak", "--help"], "exit": 0, "offline": true, "compare": "exit", "contains": ["speak", "Example"]},
+   {"name": "no-arguments", "argv": [], "exit": 0, "offline": true, "compare": "exit"},
+   {"name": "version", "argv": ["--version"], "exit": 0, "offline": true, "new": true, "contains": ["{version}"]},
+   {"name": "manifest", "argv": ["manifest"], "exit": 0, "offline": true, "new": true},
+   {"name": "mcp-manifest", "argv": ["mcp-manifest"], "exit": 0, "offline": true},
+   {"name": "unknown-command", "argv": ["nope", "--json"], "exit": 2, "offline": true, "contains": ["\"code\":\"usage\""]},
+   {"name": "unknown-flag", "argv": ["status", "--nope", "--json"], "exit": 2, "offline": true, "contains": ["\"code\":\"usage\""]},
+   {"name": "bad-integer", "argv": ["skip", "x", "--json"], "exit": 2, "offline": true, "contains": ["\"code\":\"usage\""]},
+   {"name": "removal-needs-yes", "argv": ["history-delete", "abc", "--json"], "exit": 2, "offline": true, "contains": ["\"code\":\"usage\""]},
+   {"name": "offline-status", "argv": ["status", "--json"], "exit": 3, "offline": true, "compare": "exit", "contains": ["app_not_running"]},
+   {"name": "offline-speak", "argv": ["speak", "hello", "--json"], "exit": 3, "offline": true, "compare": "exit", "contains": ["app_not_running"]},
+   {"name": "status", "argv": ["status", "--json"], "exit": 0, "json": true, "expect": {"ok": true}},
+   {"name": "status-text", "argv": ["status"], "exit": 0},
+   {"name": "voices", "argv": ["voices", "--json"], "exit": 0, "json": true, "expect": {"ok": true}},
+   {"name": "history", "argv": ["history", "--limit", "1", "--json"], "exit": 0, "json": true, "expect": {"ok": true}},
+   {"name": "speak-literal", "argv": ["speak", "--json", "--text=-x y $(id) ;"], "exit": 0, "json": true, "backend_receives": "-x y $(id) ;"},
+   {"name": "app-refusal", "argv": ["dictate-file", "/x", "--json"], "exit": 1, "contains": ["\"code\":\"busy\""]},
+   {"name": "unrouted", "argv": ["pause", "--json"], "exit": 1, "contains": ["unknown_command"]}
+  ]
+ },
+ "mcp": {
+  "read": {"name": "status", "arguments": {}},
+  "invalid": {"name": "status", "arguments": {"nope": 1}},
+  "calls": [
+   {"name": "voices", "arguments": {}},
+   {"name": "history", "arguments": {"limit": 1, "kind": "all"}},
+   {"name": "speak", "arguments": {"text": "-x y $(id) ;"}, "backend_receives": "-x y $(id) ;"},
+   {"name": "dictate_file", "arguments": {"path": "/x"}}
+  ],
+  "hints": {
+   "status": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
+   "history": {"readOnlyHint": true},
+   "speak": {"readOnlyHint": false, "destructiveHint": false},
+   "history_delete": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true},
+   "library_remove": {"destructiveHint": true},
+   "shortcuts_reset": {"destructiveHint": true},
+   "open_url": {"openWorldHint": true},
+   "update_check": {"openWorldHint": true}
+  }
+ },
+ "public_cache": []
+}

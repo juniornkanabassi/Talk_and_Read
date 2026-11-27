@@ -193,6 +193,38 @@ final class CLITests: XCTestCase {
         XCTAssertTrue(tools.allSatisfy { ($0["description"] as? String)?.isEmpty == false })
     }
 
+    func testVersionMatchesTheInfoPlist() throws {
+        let plist = NSDictionary(contentsOf: mcpDir.deletingLastPathComponent().appendingPathComponent("Resources/Info.plist"))
+        let version = try XCTUnwrap(plist?["CFBundleShortVersionString"] as? String)
+        let r = try cli(["--version"])
+        XCTAssertEqual(r.code, 0, r.err)
+        XCTAssertEqual(r.out, "talkread \(version)\n")
+        XCTAssertEqual(try cli(["status", "--version"]).out, r.out)   // offline: never contacts the app
+    }
+
+    func testManifestObjectAddsTitlesAndHints() throws {
+        let legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try cli(["mcp-manifest"]).out.utf8)) as? [[String: Any]])
+        let r = try cli(["manifest"])
+        XCTAssertEqual(r.code, 0, r.err)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any])
+        XCTAssertEqual(object["name"] as? String, "talkread")
+        XCTAssertEqual(object["version"] as? String, try cli(["--version"]).out.split(separator: " ").last?.trimmingCharacters(in: .newlines))
+        let tools = try XCTUnwrap(object["tools"] as? [[String: Any]])
+        XCTAssertEqual(tools.compactMap { $0["name"] as? String }, legacy.compactMap { $0["name"] as? String })
+        for (tool, old) in zip(tools, legacy) {
+            let name = tool["name"] as? String ?? "?"
+            XCTAssertEqual(NSDictionary(dictionary: tool["inputSchema"] as? [String: Any] ?? [:]), NSDictionary(dictionary: old["inputSchema"] as? [String: Any] ?? [:]), name)
+            XCTAssertFalse((tool["title"] as? String ?? "").isEmpty, name)
+            let hints = try XCTUnwrap(tool["annotations"] as? [String: Bool], name)
+            XCTAssertEqual(Set(hints.keys), ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"], name)
+            if hints["readOnlyHint"] == true { XCTAssertEqual(hints["destructiveHint"], false, name) }
+            // Every removal that needs --yes is marked destructive.
+            if (old["inputSchema"] as? [String: Any])?["required"].flatMap({ $0 as? [String] })?.contains("yes") == true {
+                XCTAssertEqual(hints["destructiveHint"], true, name)
+            }
+        }
+    }
+
     // MARK: destructive commands, Library and word lists
 
     func testDestructiveCommandsNeedYes() throws {
