@@ -267,7 +267,8 @@ final class CLITests: XCTestCase {
             ($0["name"] as? String ?? "?", $0["description"] as? String ?? "")
         })
         for name in ["speak", "read_selection", "read_here", "read_file", "read_again", "read_pasted", "library_open", "open", "open_url"] {
-            XCTAssertTrue(text[name]!.contains("read stops and this one starts"), name)
+            XCTAssertTrue(text[name]!.contains("read stops first, then this one starts"), name)
+            XCTAssertTrue(text[name]!.contains("It never takes over a dictation."), name)
         }
         for name in ["pause", "resume", "skip", "speed", "voice"] {   // claim(): the read becomes theirs, nothing stops
             XCTAssertTrue(text[name]!.contains("takes over another caller's current read (the read becomes yours)"), name)
@@ -275,7 +276,7 @@ final class CLITests: XCTestCase {
         }
         XCTAssertTrue(text["stop"]!.contains("it stops another caller's read"))
         for (name, effect) in [("dictate_start", "another caller's dictation is dropped"), ("dictate_stop", "types their text where the cursor is"),
-                               ("dictate_cancel", "cancels another caller's dictation"), ("insert_again", "their dictation carries on"),
+                               ("dictate_cancel", "cancels another caller's dictation"), ("insert_again", "does not stop, cancel or take over their dictation"),
                                ("dictate_file", "does not take over")] {
             XCTAssertTrue(text[name]!.contains(effect), name)
         }

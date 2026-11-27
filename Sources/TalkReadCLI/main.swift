@@ -335,21 +335,21 @@ func printSorted(_ object: Any) {
 }
 
 /// What force: true does for each forceable command, as its handler in AppModel+Control.swift does it.
-/// Reads and dictation have separate owners: forcing one never touches the other.
+/// Reads and dictation have separate owners (AppModel.owner, DictationController.owner): force takes over only its own kind.
 func forceNote(_ name: String) -> String {
     switch name {
     case "speak", "read-selection", "read-here", "read-file", "read-again", "read-pasted":
-        return "With force: true another caller's read stops and this one starts. Dictation is not affected."
+        return "With force: true another caller's read stops first, then this one starts (theirs stays stopped if this one fails). It never takes over a dictation."
     case "open", "open-url", "library-open":
-        return "With force: true it is shown even while another caller is reading; with read 1 their read stops and this one starts. Dictation is not affected."
+        return "With force: true it is shown even while another caller is reading; with read 1 their read stops first, then this one starts. It never takes over a dictation."
     case "pause", "resume", "skip", "speed", "voice":
-        return "With force: true it takes over another caller's current read (the read becomes yours) and then acts on it. Dictation is not affected."
-    case "stop": return "With force: true it stops another caller's read. Dictation is not affected."
+        return "With force: true it takes over another caller's current read (the read becomes yours) and then acts on it. It never takes over a dictation."
+    case "stop": return "With force: true it stops another caller's read. It never takes over a dictation."
     case "settings-set": return "With force: true, changing speed, voiceID, frenchVoiceID or fallbackVoiceID takes over another caller's current read (the read becomes yours); other keys ignore force."
-    case "dictate-start": return "With force: true another caller's dictation is dropped (nothing of it is typed or kept) and yours starts. Reading is not affected."
-    case "dictate-stop": return "With force: true it stops another caller's dictation and types their text where the cursor is. Reading is not affected."
-    case "dictate-cancel": return "With force: true it cancels another caller's dictation: nothing of it is typed or kept. Reading is not affected."
-    case "insert-again": return "With force: true it types even while another caller is dictating; their dictation carries on."
+    case "dictate-start": return "With force: true another caller's dictation is dropped (nothing of it is typed or kept) and yours starts. It never takes over a read."
+    case "dictate-stop": return "With force: true it stops another caller's dictation and types their text where the cursor is. It never takes over a read."
+    case "dictate-cancel": return "With force: true it cancels another caller's dictation: nothing of it is typed or kept. It never takes over a read."
+    case "insert-again": return "With force: true it types even while another caller is dictating; it does not stop, cancel or take over their dictation."
     case "library-remove": return "With force: true it removes the document even while another caller is reading it."
     case "dictate-file": return "force: true does not take over: it is refused as busy while any dictation is in progress."
     default: preconditionFailure("forceable command \(name) needs a force note")

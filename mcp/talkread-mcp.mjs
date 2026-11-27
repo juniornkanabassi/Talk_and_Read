@@ -94,7 +94,7 @@ const INSTRUCTIONS = 'Talk & Read reads text aloud and dictates on this Mac. Sta
   'against the app; a closed app starts in the background with no window (status never starts it). history, library, ' +
   'vocabulary and pronunciations give the ids other tools take. history_delete, library_remove, vocabulary_remove, ' +
   'pronunciation_remove and shortcuts_reset remove things for good and need yes: true. A busy error means another caller ' +
-  'is reading or dictating; force: true takes over. Repeating a call with the same JSON-RPC id acts once. ' +
+  'is reading or dictating; force: true takes over where the tool description says so. Repeating a call with the same JSON-RPC id acts once. ' +
   'models download with a model returns at once; status shows its progress.';
 // The CLI's --json reply: the app's ControlResponse.
 const OUTPUT = { type: 'object', properties: { ok: { type: 'boolean' }, code: { type: 'string' }, message: { type: 'string' }, data: { type: 'object' } }, required: ['ok'] };
