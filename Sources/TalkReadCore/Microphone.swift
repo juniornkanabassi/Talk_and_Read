@@ -98,6 +98,15 @@ public enum Microphone {
         return id
     }
 
+    /// The rate the device runs at now, as Audio MIDI Setup shows it; nil when it cannot be read.
+    public static func nominalSampleRate(_ id: AudioDeviceID) -> Double? {
+        var rate: Float64 = 0
+        var a = address(kAudioDevicePropertyNominalSampleRate)
+        var size = UInt32(MemoryLayout<Float64>.size)
+        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &rate) == noErr, rate > 0 else { return nil }
+        return rate
+    }
+
     /// The system default output is Bluetooth (AirPods), or cannot be read: making an input engine joins the mic to the
     /// default output, which could move a headset to its call profile.
     public static func defaultOutputMayBeBluetooth() -> Bool {

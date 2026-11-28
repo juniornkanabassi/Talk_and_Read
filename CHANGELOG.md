@@ -4,6 +4,14 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-11-28
+
+α. Every CLI and MCP contract is unchanged apart from the version number.
+
+### Fixed
+
+- Dictation records at whatever sample rate the microphone runs at (44.1, 48, 96 kHz and the rest). After a mic moved port or changed rate, the input was opened at its old rate and refused ("format mismatch"), so dictation said "no audio" or "No microphone found" with the ZOOM UAC-232 at 44.1 kHz. The rate now comes from the device itself, and the "would not start" log line names both rates and the device.
+
 ## [1.5.1] - 2026-11-27
 
 α. Fixes from the final release review. Every CLI and MCP contract is unchanged apart from the version number.

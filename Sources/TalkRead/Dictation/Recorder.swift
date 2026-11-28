@@ -195,6 +195,14 @@ final class Recorder: DictationAudio {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.5) { withExtendedLifetime(engine) {} }
     }
 
+    /// The input's format at the rate its device really runs at (see `StreamConverter.tapFormat`).
+    private static func tapFormat(_ input: AVAudioInputNode) -> AVAudioFormat {
+        let device = input.auAudioUnit.deviceID
+        return StreamConverter.tapFormat(client: input.outputFormat(forBus: 0),
+                                         hardwareRate: device == 0 ? nil : Microphone.nominalSampleRate(device),
+                                         hardwareChannels: input.inputFormat(forBus: 0).channelCount)
+    }
+
     /// Replaces `begin` in the self-test, which fails it after a successful selection without opening a device.
     var startInput: ((AVAudioEngine, Int) throws -> Void)?
 
@@ -224,7 +232,7 @@ final class Recorder: DictationAudio {
         guard !TalkReadMain.invisibleChecks else { throw RecorderError.noPermission }
         let onBuffer = onBuffer, onLevel = onLevel                // this session's consumers
         let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)   // the chosen input, else the system default
+        let format = Self.tapFormat(input)   // the chosen input, else the system default
         guard let converter = StreamConverter(from: format) else { throw RecorderError.noDevice }
         var lastLevel = 0.0
         // The converter follows the buffers' own format, so a Bluetooth profile switch mid-stream is resampled, not garbled.
@@ -254,7 +262,7 @@ final class Recorder: DictationAudio {
             do { try engine.start() } catch { failure = error }
         }
         if let problem = raised ?? failure {
-            Log.write("dictation: input would not start at \(Int(format.sampleRate)) Hz: \(problem.localizedDescription)")
+            Log.write("dictation: input would not start at \(Int(format.sampleRate)) Hz (engine said \(Int(input.outputFormat(forBus: 0).sampleRate)), device \(input.auAudioUnit.deviceID)): \(problem.localizedDescription)")
             _ = TRCatchException { input.removeTap(onBus: 0) }
             engine.stop()
             self.engine = nil
@@ -279,7 +287,7 @@ final class Recorder: DictationAudio {
         // Usually only the output side moved (the speakers waking for the start sound, after a read or a long idle) and
         // the mic is untouched: restart this engine as it is. Rebuilding it re-woke the output and changed it again,
         // three times running, and once held the first audio back 3.3 s (19 Nov).
-        if restarts < 10, engine.inputNode.outputFormat(forBus: 0) == tapFormat,
+        if restarts < 10, Self.tapFormat(engine.inputNode) == tapFormat,
            engine.inputNode.auAudioUnit.deviceID == Self.device(for: microphoneUID) {
             var failure: Error?
             let raised = TRCatchException { do { try engine.start() } catch { failure = error } }
@@ -319,7 +327,7 @@ final class Recorder: DictationAudio {
                 fallbackNotice = notice
                 onFallback?(notice)
             }
-            Log.write("dictation: input changed, reopened at \(Int(self.engine?.inputNode.outputFormat(forBus: 0).sampleRate ?? 0)) Hz")
+            Log.write("dictation: input changed, reopened at \(Int(tapFormat?.sampleRate ?? 0)) Hz")
         } catch {
             Log.write("dictation: input changed and would not reopen: \(error.localizedDescription)")
             lost(.noDevice, session: id)

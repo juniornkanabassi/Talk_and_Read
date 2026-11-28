@@ -92,6 +92,19 @@ final class MicrophoneTests: XCTestCase {
 
     /// A headset switching profile mid-recording changes the buffers' format (48 kHz stereo to 16 or 24 kHz mono). The
     /// converter must follow, keeping 16 kHz mono out at the right length, never feeding the old converter new buffers.
+    func testTapFollowsTheDevicesOwnRateNotAStaleEngineFormat() throws {
+        let stale = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+        let fixed = StreamConverter.tapFormat(client: stale, hardwareRate: 44_100, hardwareChannels: 2)
+        XCTAssertEqual(fixed.sampleRate, 44_100)
+        XCTAssertEqual(fixed.channelCount, 2)
+        XCTAssertNotNil(StreamConverter(from: fixed))
+        XCTAssertEqual(StreamConverter.tapFormat(client: stale, hardwareRate: 48_000, hardwareChannels: 2), stale)
+        XCTAssertEqual(StreamConverter.tapFormat(client: stale, hardwareRate: nil, hardwareChannels: 0), stale)
+        for rate in [8_000.0, 16_000, 22_050, 32_000, 88_200, 96_000, 176_400, 192_000] {
+            XCTAssertEqual(StreamConverter.tapFormat(client: stale, hardwareRate: rate, hardwareChannels: 1).sampleRate, rate)
+        }
+    }
+
     func testConverterFollowsAFormatChangeMidStream() throws {
         let a2dp = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: false))
         let hfp = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false))

@@ -34,6 +34,17 @@ public final class StreamConverter {
     }
 
     /// RMS in dBFS mapped so -50 dB (room tone) is 0 and 0 dB is 1.
+    /// The format to install the input tap with. AVAudioEngine's input `client` format can still carry the previous
+    /// device's rate after a device change (the ZOOM at 44.1 kHz read as 48 kHz, 28 Nov), and a tap at the wrong rate is
+    /// refused; the device's own rate wins, so any rate and sample format the mic runs at records.
+    public static func tapFormat(client: AVAudioFormat, hardwareRate: Double?, hardwareChannels: AVAudioChannelCount) -> AVAudioFormat {
+        let rate = hardwareRate.flatMap { $0 > 0 ? $0 : nil } ?? client.sampleRate
+        let channels = hardwareChannels > 0 ? hardwareChannels : client.channelCount
+        guard rate != client.sampleRate || channels != client.channelCount,
+              let fixed = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels) else { return client }
+        return fixed
+    }
+
     public static func level(_ samples: UnsafeBufferPointer<Float>) -> Float {
         guard !samples.isEmpty else { return 0 }
         let rms = (samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)).squareRoot()
