@@ -4,6 +4,19 @@ Talk & Read's release history from 1.4.0 on. Earlier versions are recorded by th
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-30
+
+### Added
+
+- First-run setup downloads the reading voice and dictation model automatically, with progress and retry controls.
+- Guided microphone and Accessibility steps, with optional Screen Recording and a final shortcut guide.
+- Skippable reading and dictation demos, with a selectable sample paragraph and a shortcut settings button.
+
+### Changed
+
+- New installations start with Heart (Kokoro). Existing voice choices are preserved.
+- Includes the former Alpha's microphone and dictation improvements already merged into 1.5.0, and the microphone sample-rate fix from 1.5.2.
+
 ## [1.5.2] - 2026-11-28
 
 α. Every CLI and MCP contract is unchanged apart from the version number.

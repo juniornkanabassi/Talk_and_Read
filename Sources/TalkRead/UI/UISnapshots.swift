@@ -95,10 +95,62 @@ import TalkReadCore
             ("home-history-paged", CGSize(width: 880, height: 440), false, section(history, 440, page: 3)),
             ("home-history-empty", CGSize(width: 880, height: 240), false, section(empty, 240)),
         ]
-        for step in 0..<4 {
-            shots.append(("onboarding-\(step + 1)", CGSize(width: 600, height: 540), true,
-                          AnyView(OnboardingContent(model: model, data: data, onFinish: {}, step: step))))
+        // Every step allowed and downloaded, then first-run states: nothing allowed, the download under way (shown from the
+        // welcome step on), and a failed download with its retry.
+        func onboarding(_ name: String, _ d: ViewData, _ step: OnboardingContent.Step) {
+            shots.append((name, CGSize(width: 600, height: 540), true, AnyView(OnboardingContent(model: model, data: d, onFinish: {}, step: step.rawValue))))
         }
+        for step in OnboardingContent.Step.allCases { onboarding("onboarding-\(step.rawValue + 1)", data, step) }
+        var downloading = empty
+        downloading.voiceModel = .downloading(progress: 0.42)
+        downloading.dictationModel = .missing(megabytes: 570)
+        var failed = empty
+        failed.voiceModel = .ready
+        failed.dictationModel = .failed("The Internet connection appears to be offline.")
+        var ready = data
+        ready.permissions = Permissions(accessibility: true, microphone: true, screenRecording: true)
+        (ready.voiceModel, ready.dictationModel) = (.ready, .ready)
+        onboarding("onboarding-models-ready", ready, .models)
+        onboarding("onboarding-welcome-downloading", downloading, .welcome)
+        onboarding("onboarding-accessibility-not-allowed", downloading, .accessibility)
+        onboarding("onboarding-microphone-not-allowed", empty, .microphone)
+        onboarding("onboarding-screen-recording-not-allowed", failed, .screenRecording)
+        onboarding("onboarding-models-downloading", downloading, .models)
+        onboarding("onboarding-models-failed", failed, .models)
+        onboarding("onboarding-models-missing", empty, .models)
+        // One primary action per step, and a way past each one that waits on the user.
+        let actions: [(String, ViewData, OnboardingContent.Step, String, OnboardingContent.Action, String?)] = [
+            ("welcome", empty, .welcome, "Get started", .next, nil),
+            ("accessibility refused", empty, .accessibility, "Allow Accessibility…", .allow(.accessibility), "Not now"),
+            ("accessibility allowed", data, .accessibility, "Continue", .next, nil),
+            ("screen recording optional", empty, .screenRecording, "Allow Screen Recording…", .allow(.screenRecording), "Skip"),
+            ("models missing", empty, .models, "Download, \(Theme.size(900))", .download, "Skip for now"),
+            ("models downloading", downloading, .models, "Continue", .next, nil),
+            ("models ready", ready, .models, "Continue", .next, nil),
+            ("models failed", failed, .models, "Try again", .download, "Skip for now"),
+            ("reading demo", data, .tryReading, "Continue", .next, "Skip demo"),
+            ("dictation demo", data, .tryDictation, "Continue", .next, "Skip demo"),
+            ("last step", data, .shortcuts, "Start using Talk & Read", .finish, nil),
+        ]
+        var actionFailures = 0
+        for (name, d, step, title, action, skip) in actions {
+            let got = OnboardingContent.primary(step: step.rawValue, data: d)
+            let gotSkip = OnboardingContent.skip(step: step.rawValue, data: d)?.title
+            if got.title != title || got.action != action || gotSkip != skip {
+                actionFailures += 1
+                print("FAIL onboarding action \(name): \(got.title) / \(gotSkip ?? "-")")
+            }
+        }
+        var firstRun = TalkReadCore.Settings()
+        let autoOK = OnboardingView.autoDownloads(firstRun, data: empty, checks: false)
+            && !OnboardingView.autoDownloads(firstRun, data: empty, checks: true)      // never in a self-test
+            && !OnboardingView.autoDownloads(firstRun, data: ready, checks: false)     // nothing left to fetch
+        firstRun.onboardingDone = true
+        if !autoOK || OnboardingView.autoDownloads(firstRun, data: empty, checks: false) || firstRun.voiceID != "af_heart" {   // reopened from the menu
+            actionFailures += 1
+            print("FAIL onboarding auto-download gate or af_heart default")
+        }
+        if actionFailures == 0 { print("ok   onboarding: one primary action per step, skips, first-run download gate") }
         let voices = data.voices
         func player(_ line: KaraokeLine?, _ state: ReadSession.State?, _ status: String, note: String? = nil, expanded: Bool = false,
                     voiceName: String = "Emma", notice: String? = nil) -> AnyView {
@@ -169,10 +221,10 @@ import TalkReadCore
             ("combined-subtitles", CGSize(width: 488, height: 330), false, both("Hello, this is a short sentence", expanded: true)),
         ]
 
-        var failures = 0
+        var failures = actionFailures
         let required = Set(["main-home", "main-library", "main-reader-text", "main-reader-pdf", "main-dictation", "open-web-page"]
             + SettingsContent.Tab.allCases.map { "settings-" + $0.rawValue }
-            + (1...4).map { "onboarding-\($0)" })
+            + (1...OnboardingContent.count).map { "onboarding-\($0)" })
         let names = shots.map(\.0)
         if !required.isSubset(of: Set(names)) || Set(names).count != names.count {
             failures += 1

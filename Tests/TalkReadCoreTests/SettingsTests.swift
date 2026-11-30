@@ -50,6 +50,16 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(t.dictationEngine, "apple", "a rejected engine changes nothing")
     }
 
+    /// 1.6.0 first run: an existing user's voice and finished onboarding are kept (no re-run, no af_heart reset).
+    func testExistingUserKeepsVoiceAndOnboarding() throws {
+        try Data(#"{"voiceID":"bf_emma","onboardingDone":true}"#.utf8).write(to: file)
+        let s = Settings.load(from: file)
+        XCTAssertEqual(s.voiceID, "bf_emma")
+        XCTAssertTrue(s.onboardingDone)
+        try Data(#"{"speed":1.5}"#.utf8).write(to: file)
+        XCTAssertEqual(Settings.load(from: file).voiceID, "af_heart", "a file without a voice gets the default")
+    }
+
     func testAutomaticUpdateChecks() throws {
         XCTAssertTrue(Settings().automaticUpdateChecks, "checking stays on, as SUEnableAutomaticChecks ships")
         var s = Settings()

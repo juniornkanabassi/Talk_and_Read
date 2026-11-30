@@ -441,8 +441,8 @@ rules() {
     ui_ok V3 "voice recovery"
     ui_ok S1 "menu key equivalent"
     [[ $(L $OUT/ui.txt '^(PASS|FAIL) ui self-test') == PASS* ]] && pass E4 "all screens render light and dark ($(L $OUT/ui.txt '^rendered' | sed -E 's/ to .*//'))" || fail E4 "UI self-test: $(L $OUT/ui.txt '^(PASS|FAIL)' || print "exit $(rc ui)")"
-    n=$(ls $OUT/shots-ui/onboarding-*-light.png 2>/dev/null | wc -l | tr -d ' ')
-    (( n == 4 )) && pass E4 "4 onboarding screens rendered" || fail E4 "onboarding screens rendered: $n of 4"
+    n=$(ls $OUT/shots-ui/onboarding-[0-9]*-light.png 2>/dev/null | wc -l | tr -d ' ')
+    (( n == 8 )) && pass E4 "8 onboarding screens rendered" || fail E4 "onboarding screens rendered: $n of 8"
     ls $OUT/shots-ui/shortcuts-speechify-light.png >/dev/null 2>&1 && pass S5 "Shortcuts page rendered with Speechify open (the notice itself is read by eye)" || fail S5 "Speechify variant of the Shortcuts page did not render"
   fi
 

@@ -289,7 +289,9 @@ enum TalkReadMain {
 
     private func perform(_ action: HotkeyAction) {
         switch action {
-        case .read: model.readSelection()
+        case .read:
+            // Onboarding's demo paragraph is in our own window, which capture skips; it answers the shortcut itself.
+            if let demo = DemoParagraph.pendingRead() { try? model.speak(demo, title: "Welcome", caller: "user") } else { model.readSelection() }
         case .readHere: model.readHere()
         case .pause: model.togglePause()
         case .screenshot: model.readScreenshot()

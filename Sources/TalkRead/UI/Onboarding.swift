@@ -1,4 +1,5 @@
-// First run: welcome, permissions (live ticks), model downloads with sizes and progress, and a try-it step. Owned by WP6.
+// First run: welcome, one permission per step (live ticks), model downloads with progress and retry, a try-it step and
+// the default shortcuts. Owned by WP6.
 import AppKit
 import SwiftUI
 import TalkReadCore
@@ -12,6 +13,13 @@ struct OnboardingView: View {
         // Live permission ticks: AppDelegate's 2 s poll while a window is open, and at once when the app is activated
         // again (coming back from System Settings).
         OnboardingContent(model: model, data: model.viewData, onFinish: onFinish)
+            .onAppear { if Self.autoDownloads(model.settings, data: model.viewData) { model.downloadModels() } }
+    }
+
+    /// First run only: the models start downloading while the permission steps are shown. Never during a self-test, and
+    /// never when onboarding is reopened from the menu (an existing user chose their own engine and downloads).
+    static func autoDownloads(_ s: TalkReadCore.Settings, data: ViewData, checks: Bool = TalkReadMain.invisibleChecks) -> Bool {
+        !s.onboardingDone && !checks && (data.voiceModel != .ready || data.dictationModel != .ready)
     }
 }
 
@@ -22,31 +30,57 @@ struct OnboardingContent: View {
     @State var step = 0
     @State private var tryText = ""
 
+    enum Step: Int, CaseIterable { case welcome, accessibility, microphone, screenRecording, models, tryReading, tryDictation, shortcuts }
+    enum Action: Equatable { case next, allow(PermissionKind), download, finish }
+    static let count = Step.allCases.count
+
     static let sample = "Talk & Read follows along as it reads. Each word lights up as you hear it, so your eyes and ears stay together."
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                switch step {
-                case 0: welcome
-                case 1: permissions
-                case 2: voices
-                default: tryIt
+                switch Step(rawValue: step) ?? .shortcuts {
+                case .welcome: welcome
+                case .accessibility:
+                    permission(.accessibility, "accessibility", "Allow Accessibility",
+                               "Talk & Read needs this to read the text you select, highlight each word and type your dictation.",
+                               granted: data.permissions.accessibility)
+                case .microphone:
+                    permission(.microphone, "mic", "Allow the microphone", "Needed for dictation. Your voice stays on this Mac.",
+                               granted: data.permissions.microphone)
+                case .screenRecording:
+                    permission(.screenRecording, "rectangle.dashed.badge.record", "Screen Recording (optional)",
+                               "Only for apps that hide their text, so the highlight can still find each word. You can skip this.",
+                               granted: data.permissions.screenRecording)
+                case .models: voices
+                case .tryReading: tryReading
+                case .tryDictation: tryDictation
+                case .shortcuts: shortcuts
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.horizontal, 40).padding(.top, 36)
+            // The first-run download starts on the welcome step: its progress (or failure) shows before the models step.
+            if step < Step.models.rawValue, let note = Self.downloadNote(data) {
+                HStack(spacing: Space.md) {
+                    Text(note.text).font(.callout).foregroundStyle(.secondary)
+                    if let p = note.progress { ThinBar(value: p).frame(width: 160) }
+                }
+                .padding(.bottom, Space.md)
+            }
             Divider()
             HStack(spacing: Space.md) {
                 HStack(spacing: Space.sm) {
-                    ForEach(0..<4, id: \.self) { i in
+                    ForEach(0..<Self.count, id: \.self) { i in
                         Capsule().fill(i == step ? Theme.accent : Color.primary.opacity(0.15)).frame(width: i == step ? 18 : 7, height: 7)
                     }
                 }
-                .accessibilityElement().accessibilityLabel("Step \(step + 1) of 4")
+                .accessibilityElement().accessibilityLabel("Step \(step + 1) of \(Self.count)")
                 Spacer()
                 if step > 0 { Button("Back") { step -= 1 } }
-                Button(step == 3 ? "Start using Talk & Read" : "Continue", action: next)
+                if let skip = Self.skip(step: step, data: data) { Button(skip.title) { step = skip.to } }
+                let primary = Self.primary(step: step, data: data)
+                Button(primary.title) { perform(primary.action) }
                     .buttonStyle(AccentButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
@@ -57,10 +91,80 @@ struct OnboardingContent: View {
         .tint(Theme.accent)
     }
 
-    private func next() {
-        if step < 3 { step += 1; return }
-        model.settings.onboardingDone = true
-        onFinish()
+    /// The one primary button of each step. A permission asks until it is allowed; the models step downloads, or tries
+    /// again after a failure, only while nothing is downloading (`downloadModels` ignores a second call).
+    static func primary(step: Int, data: ViewData) -> (title: String, action: Action) {
+        let models = [data.voiceModel, data.dictationModel]
+        switch Step(rawValue: step) ?? .shortcuts {
+        case .welcome: return ("Get started", .next)
+        case .accessibility: return data.permissions.accessibility ? ("Continue", .next) : ("Allow Accessibility…", .allow(.accessibility))
+        case .microphone: return data.permissions.microphone ? ("Continue", .next) : ("Allow Microphone…", .allow(.microphone))
+        case .screenRecording: return data.permissions.screenRecording ? ("Continue", .next) : ("Allow Screen Recording…", .allow(.screenRecording))
+        case .models:
+            if models.contains(where: { if case .downloading = $0 { true } else { false } }) || models.allSatisfy({ $0 == .ready }) {
+                return ("Continue", .next)
+            }
+            if models.contains(where: { if case .failed = $0 { true } else { false } }) { return ("Try again", .download) }
+            let left = ModelStatusRow.megabytes(.voice, data.voiceModel) * (data.voiceModel == .ready ? 0 : 1)
+                + ModelStatusRow.megabytes(.dictation, data.dictationModel) * (data.dictationModel == .ready ? 0 : 1)
+            return ("Download, \(Theme.size(left))", .download)
+        case .tryReading, .tryDictation: return ("Continue", .next)
+        case .shortcuts: return ("Start using Talk & Read", .finish)
+        }
+    }
+
+    /// The way past a step whose primary action is still waiting on the user (a refused permission, a skipped download),
+    /// and out of the hands-on demo straight to the shortcuts.
+    static func skip(step: Int, data: ViewData) -> (title: String, to: Int)? {
+        if step == Step.tryReading.rawValue || step == Step.tryDictation.rawValue { return ("Skip demo", Step.shortcuts.rawValue) }
+        switch primary(step: step, data: data).action {
+        case .allow(.screenRecording): return ("Skip", step + 1)
+        case .allow: return ("Not now", step + 1)
+        case .download: return ("Skip for now", step + 1)
+        default: return nil
+        }
+    }
+
+    /// The models' download as one line for the steps before the models step: nil when nothing is downloading or failed.
+    static func downloadNote(_ data: ViewData) -> (text: String, progress: Double?)? {
+        let rows = [(data.voiceModel, ModelStatusRow.megabytes(.voice, data.voiceModel)),
+                    (data.dictationModel, ModelStatusRow.megabytes(.dictation, data.dictationModel))]
+        if rows.contains(where: { if case .downloading = $0.0 { true } else { false } }) {
+            let total = Double(rows.reduce(0) { $0 + $1.1 })
+            let done = rows.reduce(0.0) { sum, r in
+                if r.0 == .ready { return sum + Double(r.1) }
+                if case .downloading(let p) = r.0 { return sum + p * Double(r.1) }
+                return sum
+            }
+            let p = total > 0 ? done / total : 0
+            return ("Downloading the voice and dictation models, \(Int((p * 100).rounded()))%", p)
+        }
+        if rows.contains(where: { if case .failed = $0.0 { true } else { false } }) {
+            return ("A model download failed. You can try again in a moment.", nil)
+        }
+        return nil
+    }
+
+    /// The explicit hold-to-talk instruction for the configured key.
+    static func dictationHowTo(_ s: TalkReadCore.Settings) -> String {
+        switch s.dictationHoldKey {
+        case .rightOption: "Click in the box. Hold the right Option key, speak, then let go."
+        case .fn: "Click in the box. Hold Fn, speak, then let go."
+        case .rightCommand: "Click in the box. Hold the right Command key, speak, then let go."
+        case .off: s.dictationToggleShortcut.isOff ? "Dictation has no shortcut yet. Set one in Settings, Shortcuts."
+            : "Click in the box. Press \(s.dictationToggleShortcut.display), speak, then press it again."
+        }
+    }
+
+    private func perform(_ action: Action) {
+        switch action {
+        case .next: step += 1
+        case .allow(let p): model.request(p)
+        case .download: model.downloadModels()
+        case .finish:
+            model.settings.onboardingDone = true
+            onFinish()
+        }
     }
 
     private var welcome: some View {
@@ -86,67 +190,159 @@ struct OnboardingContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var permissions: some View {
+    private func permission(_ kind: PermissionKind, _ symbol: String, _ title: String, _ detail: String, granted: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            header("Allow access", "macOS asks you to approve each of these once. The ticks appear as soon as you allow them.")
-            VStack(spacing: 0) {
-                PermissionRow(symbol: "accessibility", title: "Accessibility", detail: "Needed to read selected text, highlight words and type dictation.",
-                              granted: data.permissions.accessibility) { model.request(.accessibility) }
-                Divider().padding(.leading, 64)
-                PermissionRow(symbol: "mic", title: "Microphone", detail: "Needed for dictation. Audio stays on this Mac.",
-                              granted: data.permissions.microphone) { model.request(.microphone) }
-                Divider().padding(.leading, 64)
-                PermissionRow(symbol: "rectangle.dashed.badge.record", title: "Screen Recording (optional)",
-                              detail: "Only for apps that hide their text, so the highlight can still find words.",
-                              granted: data.permissions.screenRecording) { model.request(.screenRecording) }
+            header(title, "macOS asks once. The tick appears as soon as you allow it.")
+            HStack(spacing: Space.lg) {
+                IconTile(symbol: symbol)
+                Text(detail).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.md)
+                if granted {
+                    Label { Text("Allowed") } icon: { Tick() }.font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Text("Not allowed yet").font(.callout).foregroundStyle(.secondary)
+                }
             }
+            .padding(Space.lg)
             .card(padding: 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(title), \(granted ? "allowed" : "not allowed yet")")
         }
     }
 
     private var voices: some View {
-        let total = ModelStatusRow.megabytes(.voice, data.voiceModel) + ModelStatusRow.megabytes(.dictation, data.dictationModel)
         let busy = [data.voiceModel, data.dictationModel].contains { if case .downloading = $0 { true } else { false } }
+        let failed = [data.voiceModel, data.dictationModel].contains { if case .failed = $0 { true } else { false } }
         let done = data.voiceModel == .ready && data.dictationModel == .ready
         return VStack(alignment: .leading, spacing: Space.xl) {
-            header("Download the voice and dictation model", "A natural voice and a dictation model. They download once, then work offline.")
+            header("The voice and dictation models", "They download once, then work offline.")
             VStack(spacing: 0) {
                 ModelStatusRow(kind: .voice, state: data.voiceModel, cancel: { model.cancelModelDownload() })
                 Divider().padding(.leading, 64)
                 ModelStatusRow(kind: .dictation, state: data.dictationModel, cancel: { model.cancelModelDownload() })
             }
             .card(padding: 0)
-            HStack(spacing: Space.lg) {
-                if !done {
-                    Button(busy ? "Downloading…" : "Download both, \(total) MB") { model.downloadModels() }
-                        .buttonStyle(AccentButtonStyle()).disabled(busy)
-                    Button(busy ? "Continue while downloading" : "Skip, use the built-in voices") { step += 1 }.buttonStyle(.borderless).foregroundStyle(.secondary)
-                }
-            }
-            Text(busy ? "Downloads continue in the background. You can use the built-in Apple voices now." : "The built-in Apple voices work straight away. Dictation needs its model.").font(.callout).foregroundStyle(.secondary)
+            Text(done ? "Both are ready."
+                 : busy ? "You can carry on while they download. The built-in Apple voices work in the meantime."
+                 : failed ? "Check your internet connection, then try again. The built-in Apple voices work in the meantime."
+                 : "The built-in Apple voices work straight away. Dictation needs its model.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private var tryIt: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            header("Try it", "Press play to hear the sample. Then click in the box and dictate something.")
+    private func changeShortcuts() -> some View {
+        Button("Change shortcuts…") { WindowRouter.shared.openSettings(.shortcuts) }.buttonStyle(.link).font(.callout)
+    }
+
+    private var tryReading: some View {
+        let read = model.settings.readShortcut
+        return VStack(alignment: .leading, spacing: Space.xl) {
+            header("Try reading", "Select some of the paragraph below, then press the read shortcut. Or press play.")
             HStack(alignment: .top, spacing: Space.lg) {
-                Text(Self.sample).font(TypeStyle.body).lineSpacing(Space.xs).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                DemoParagraph(text: Self.sample).frame(height: 66)
                 PlayButton(size: 44) { try? model.speak(Self.sample, title: "Welcome", caller: "user") }
             }
             .card()
-            VStack(alignment: .leading, spacing: Space.sm) {
-                TextField("Dictation test", text: $tryText, prompt: Text(holdHint(model.settings)), axis: .vertical)
-                    .lineLimit(3...5)
-                    .textFieldStyle(.roundedBorder)
-                HStack(spacing: Space.sm) {
-                    Text("Anywhere on your Mac, select text and press").foregroundStyle(.secondary)
-                    KeyCaps(display: model.settings.readShortcut.display)
-                    Text("to hear it.").foregroundStyle(.secondary)
+            HStack(spacing: Space.sm) {
+                if read.isOff {
+                    Text("Reading has no shortcut yet.").foregroundStyle(.secondary)
+                } else {
+                    Text("Select text in any app and press").foregroundStyle(.secondary)
+                    KeyCaps(display: read.display)
                 }
-                .font(.callout)
+                Spacer(minLength: Space.md)
+                changeShortcuts()
+            }
+            .font(.callout)
+        }
+    }
+
+    private var tryDictation: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            header("Try dictation", Self.dictationHowTo(model.settings))
+            TextField("Dictation test", text: $tryText, prompt: Text("Your words appear here"), axis: .vertical)
+                .lineLimit(4...6)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Text("It types wherever your cursor is, in any app.").font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: Space.md)
+                changeShortcuts()
             }
         }
+    }
+
+    private var shortcuts: some View {
+        let s = model.settings
+        let hold: String? = switch s.dictationHoldKey {
+        case .rightOption: "Right Option"
+        case .fn: "Fn"
+        case .rightCommand: "Right Command"
+        case .off: nil
+        }
+        let rows: [(symbol: String, title: String, keys: String?, held: Bool)] = [
+            ("text.cursor", "Read the selected text", s.readShortcut.isOff ? nil : s.readShortcut.display, false),
+            ("pause", "Pause or resume", s.pauseShortcut.isOff ? nil : s.pauseShortcut.display, false),
+            ("mic", "Dictate while holding", hold, true),
+            ("mic.circle", "Hands-free dictation on or off", s.dictationToggleShortcut.isOff ? nil : s.dictationToggleShortcut.display, false),
+        ]
+        return VStack(alignment: .leading, spacing: Space.xl) {
+            header("Your shortcuts", "They work in any app. You can change them any time in Settings.")
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                    if i > 0 { Divider().padding(.leading, 64) }
+                    HStack(spacing: Space.lg) {
+                        IconTile(symbol: row.symbol)
+                        Text(row.title)
+                        Spacer(minLength: Space.md)
+                        if let keys = row.keys {
+                            if row.held { Text(keys).font(.callout.weight(.medium)) } else { KeyCaps(display: keys) }
+                        } else {
+                            Text("Off").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
+                }
+            }
+            .card(padding: 0)
+            changeShortcuts()
+        }
+    }
+}
+
+/// The try-reading paragraph: selectable, read only. The read shortcut skips our own windows (`TextCapture`), so while
+/// this view is in the key window the shortcut reads its selection here instead (`AppDelegate.perform(.read)`).
+struct DemoParagraph: NSViewRepresentable {
+    let text: String
+    @MainActor static weak var live: NSTextView?
+
+    /// The selected words, or the whole paragraph when none are selected; nil unless the demo is in our key window.
+    @MainActor static func pendingRead() -> String? {
+        guard let view = live, NSApp.isActive, view.window?.isKeyWindow == true else { return nil }
+        let range = view.selectedRange()
+        let picked = range.length > 0 ? (view.string as NSString).substring(with: range) : view.string
+        return picked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? view.string : picked
+    }
+
+    func makeNSView(context: Context) -> NSTextView {
+        let view = NSTextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.font = .preferredFont(forTextStyle: .body)
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.string = text
+        view.setAccessibilityLabel("Sample paragraph to select and read")
+        Self.live = view
+        return view
+    }
+
+    func updateNSView(_ view: NSTextView, context: Context) {
+        if view.string != text { view.string = text }
+        Self.live = view
+    }
+
+    static func dismantleNSView(_ view: NSTextView, coordinator: ()) {
+        if live === view { live = nil }
     }
 }
