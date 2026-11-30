@@ -5,8 +5,10 @@ import TalkReadCore
 
 @MainActor final class MicrophoneList: ObservableObject {
     static let shared = MicrophoneList()
-    @Published private(set) var inputs = Microphone.inputs()
+    @Published private(set) var inputs: [InputDevice] = []
     private init() {
+        guard !TalkReadMain.invisibleChecks else { return }
+        inputs = Microphone.inputs()
         Microphone.observe { Task { @MainActor in MicrophoneList.shared.inputs = Microphone.inputs() } }
     }
 }
